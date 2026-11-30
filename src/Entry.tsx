@@ -645,7 +645,8 @@ export function Entry({
           }}
           onPick={answer}
           kind={ask.kind}
-          onCreate={(c) => {
+          onCreate={(c, g) => {
+            if (g) onAddCategory(g)
             onAddCategory(c)
             answer(c)
           }}
@@ -662,7 +663,8 @@ export function Entry({
           closeOnBackdrop
           onPick={pickFromSheet}
           kind={sheetKind}
-          onCreate={(c) => {
+          onCreate={(c, g) => {
+            if (g) onAddCategory(g)
             onAddCategory(c)
             pickFromSheet(c)
           }}

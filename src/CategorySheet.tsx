@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Category, Kind } from './types'
 import { isUnnamed } from './lib/business'
-import { pathOf } from './lib/entry'
+import { pathOf, selectable } from './lib/entry'
 import { newCategoryName, normalize } from './lib/match'
 
 interface Props {
@@ -21,12 +21,14 @@ interface Props {
   onPick: (c: Category) => void
   /** Loại đang chọn: mục mới thêm sẽ thuộc loại này. */
   kind: Kind
-  /** Lưu mục mới rồi chọn luôn cho khoản đang làm. */
-  onCreate: (c: Category) => void
+  /** Lưu mục mới (và nhóm mới nếu có) rồi chọn luôn mục đó cho khoản đang làm. */
+  onCreate: (c: Category, newGroup?: Category) => void
 }
 
-/** Chọn "Đứng riêng": mục mới thành một dòng lớn, không thuộc nhóm nào. */
+/** Mục mới không thuộc nhóm nào: tự thành một dòng lớn. */
 const ALONE = 'alone'
+/** Tạo nhóm mới cùng mục đầu tiên của nó. */
+const NEW_GROUP = 'new'
 
 export function CategorySheet({
   title,
@@ -46,33 +48,53 @@ export function CategorySheet({
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [group, setGroup] = useState('')
+  const [groupName, setGroupName] = useState('')
+  const [addKind, setAddKind] = useState<Kind>(kind)
 
   // Chỉ cho đặt vào nhóm đang có mục con. Không có "Chưa phân loại" và "Thu khác": mục tự tạo ở đó bị coi là chưa phân loại.
   const groups = categories.filter(
     (c) =>
-      c.kind === kind &&
+      c.kind === addKind &&
       !c.archived &&
       c.id !== 'chi-phatsinh' &&
       c.id !== 'thu-phatsinh' &&
       !isUnnamed(c, categories) &&
       categories.some((x) => x.parentId === c.id && !x.archived),
   )
-  const same = normalize(name)
-    ? categories.find(
-        (c) => c.kind === kind && !c.archived && !isUnnamed(c, categories) && normalize(c.name) === normalize(name),
-      )
-    : undefined
-  const sameUsable = same && cats.some((c) => c.id === same.id)
-  const canAdd = !!normalize(name) && !!group && !same
+  // Trùng tên (kể cả gõ không dấu) thì không tạo thêm; tính riêng trong từng loại.
+  const findSame = (text: string) =>
+    normalize(text)
+      ? categories.find(
+          (c) => c.kind === addKind && !c.archived && !isUnnamed(c, categories) && normalize(c.name) === normalize(text),
+        )
+      : undefined
+  const same = findSame(name)
+  const sameUsable = !!same && selectable(categories, addKind).some((c) => c.id === same.id)
+  const sameGroup = group === NEW_GROUP ? findSame(groupName) : undefined
+  const canAdd =
+    !!normalize(name) && !!group && !same && (group !== NEW_GROUP || (!!normalize(groupName) && !sameGroup))
 
+  const newId = () => `u-${crypto.randomUUID().slice(0, 8)}`
   const create = () => {
     if (!canAdd) return
-    onCreate({
-      id: `u-${crypto.randomUUID().slice(0, 8)}`,
-      name: newCategoryName(name),
-      kind,
-      parentId: group === ALONE ? null : group,
-    })
+    const parent: Category | undefined =
+      group === NEW_GROUP
+        ? { id: newId(), name: newCategoryName(groupName), kind: addKind, parentId: null, container: true }
+        : undefined
+    onCreate(
+      {
+        id: newId(),
+        name: newCategoryName(name),
+        kind: addKind,
+        parentId: parent ? parent.id : group === ALONE ? null : group,
+      },
+      parent,
+    )
+  }
+
+  const switchAddKind = (k: Kind) => {
+    setAddKind(k)
+    setGroup('')
   }
 
   // Khóa trang phía sau để thao tác vuốt không bị nó nhận mất (hay gặp trên iPhone).
@@ -137,6 +159,8 @@ export function CategorySheet({
             onClick={() => {
               setName(query.trim())
               setGroup('')
+              setGroupName('')
+              setAddKind(kind)
               setAdding(true)
             }}
           >
@@ -164,22 +188,45 @@ export function CategorySheet({
               create()
             }}
           >
-            <div className="picker-form-title">Thêm danh mục {kind === 'chi' ? 'chi' : 'thu'}</div>
-            <label>
-              Tên
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" />
-            </label>
+            <div className="picker-form-title">Thêm danh mục</div>
+            <div className="seg" role="tablist" aria-label="Loại">
+              <button type="button" className={addKind === 'chi' ? 'on chi' : ''} onClick={() => switchAddKind('chi')}>
+                Chi
+              </button>
+              <button type="button" className={addKind === 'thu' ? 'on thu' : ''} onClick={() => switchAddKind('thu')}>
+                Thu
+              </button>
+            </div>
+            {addKind !== kind && (
+              <div className="picker-dup">Khoản này sẽ chuyển thành {addKind === 'chi' ? 'Chi' : 'Thu'}</div>
+            )}
             <label>
               Thuộc nhóm
               <select value={group} onChange={(e) => setGroup(e.target.value)}>
                 <option value="">Chọn nhóm</option>
+                <option value={NEW_GROUP}>+ Tạo nhóm mới</option>
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {pathOf(g, categories)}
                   </option>
                 ))}
-                <option value={ALONE}>Đứng riêng</option>
+                <option value={ALONE}>Không thuộc nhóm nào</option>
               </select>
+            </label>
+            {group === NEW_GROUP && (
+              <label>
+                Tên nhóm mới
+                <input value={groupName} onChange={(e) => setGroupName(e.target.value)} maxLength={40} autoComplete="off" />
+              </label>
+            )}
+            {sameGroup && (
+              <div className="picker-dup" role="alert">
+                Đã có "{pathOf(sameGroup, categories)}". Hãy chọn trong "Thuộc nhóm" hoặc đặt tên khác.
+              </div>
+            )}
+            <label>
+              Tên mục
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" />
             </label>
             {same && (
               <div className="picker-dup" role="alert">

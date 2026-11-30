@@ -3,8 +3,8 @@ import type { Category, Txn } from '../types'
 
 export const SEGMENTS = [
   { key: 'thuenha', name: 'Cho thuê nhà', thu: ['thu-phong'], chi: ['g-chi-thuenha'] },
-  { key: 'giatla', name: 'Giặt là', thu: ['thu-giatla'], chi: ['g-chi-giatla'] },
-  { key: 'dropship', name: 'Dropship', thu: ['thu-dropship'], chi: ['g-chi-dropship'] },
+  { key: 'giatla', name: 'Giặt là', thu: ['g-thu-giatla'], chi: ['g-chi-giatla'] },
+  { key: 'dropship', name: 'Dropship', thu: ['g-thu-dropship'], chi: ['g-chi-dropship'] },
 ]
 
 /** Phí dịch vụ thu của khách (đã gồm 70k nước mỗi người) so với tiền điện, điện 3 pha, tiền nước cả tòa nhà.

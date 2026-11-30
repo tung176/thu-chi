@@ -23,8 +23,10 @@ export const CATEGORIES: Category[] = [
   // ===== THU =====
   thu('thu-luong', 'Tiền lương', null), // ✱
   thu('thu-kinhdoanh', 'Kinh doanh (số cũ, chưa tách)', null, { archived: true }), // ✱
-  thu('thu-giatla', 'Doanh thu giặt là', null),
-  thu('thu-dropship', 'Doanh thu dropship', null),
+  thu('g-thu-giatla', 'Doanh thu giặt là', null, { container: true }),
+  thu('thu-giatla', 'Doanh thu giặt là', 'g-thu-giatla'),
+  thu('g-thu-dropship', 'Doanh thu dropship', null, { container: true }),
+  thu('thu-dropship', 'Doanh thu dropship', 'g-thu-dropship'),
 
   thu('thu-phong', 'Tiền phòng', null), // ✱
   thu('thu-phong-t2', 'Tầng 2', 'thu-phong'),

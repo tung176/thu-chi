@@ -33,8 +33,8 @@ export const PIE_THU: PieSlice[] = [
   { key: 'luong', label: 'Tiền lương', ids: ['thu-luong'], color: C.blue },
   { key: 'phong', label: 'Tiền cho thuê phòng', ids: ['thu-phong'], color: C.orange },
   { key: 'kd', label: 'Kinh doanh (số cũ)', ids: ['thu-kinhdoanh'], color: C.aqua },
-  { key: 'giatla', label: 'Doanh thu giặt là', ids: ['thu-giatla'], color: C.violet },
-  { key: 'dropship', label: 'Doanh thu dropship', ids: ['thu-dropship'], color: C.teal },
+  { key: 'giatla', label: 'Doanh thu giặt là', ids: ['g-thu-giatla'], color: C.violet },
+  { key: 'dropship', label: 'Doanh thu dropship', ids: ['g-thu-dropship'], color: C.teal },
   { key: 'dv', label: 'Phí dịch vụ của khách', ids: ['thu-dv'], color: C.yellow },
   { key: 'thukhac', label: 'Thu khác (phát sinh)', ids: ['thu-phatsinh'], color: C.gray },
 ]
