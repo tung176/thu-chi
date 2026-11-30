@@ -22,7 +22,9 @@ const thu = (id: string, name: string, parentId: string | null, extra: Partial<C
 export const CATEGORIES: Category[] = [
   // ===== THU =====
   thu('thu-luong', 'Tiền lương', null), // ✱
-  thu('thu-kinhdoanh', 'Tiền kinh doanh', null), // ✱
+  thu('thu-kinhdoanh', 'Kinh doanh (số cũ, chưa tách)', null, { archived: true }), // ✱
+  thu('thu-giatla', 'Doanh thu giặt là', null),
+  thu('thu-dropship', 'Doanh thu dropship', null),
 
   thu('thu-phong', 'Tiền phòng', null), // ✱
   thu('thu-phong-t2', 'Tầng 2', 'thu-phong'),
@@ -67,7 +69,6 @@ export const CATEGORIES: Category[] = [
   chi('chi-dien-3pha', 'Tiền điện 3 pha', 'chi-dien'), // ✱
   chi('chi-nuoc', 'Nước', 'g-chi-tienich'), // ✱ nhóm
   chi('chi-nuoc-tien', 'Tiền nước', 'chi-nuoc'), // ✱
-  chi('chi-nuoc-giatla', 'Nước giặt là (kinh doanh)', 'chi-nuoc'),
   chi('chi-internet', 'Tiền internet', 'g-chi-tienich'), // ✱
   chi('chi-truyenhinh', 'Tiền truyền hình', 'g-chi-tienich'), // ✱
   chi('chi-dienthoai', 'Cước điện thoại', 'g-chi-tienich'),
@@ -117,18 +118,30 @@ export const CATEGORIES: Category[] = [
 
   // 11. Quan hệ, hiếu hỉ
   chi('g-chi-quanhe', 'Quan hệ, hiếu hỉ', null, { container: true }),
-  chi('chi-tiepkhach', 'Tiền tiếp chính quyền', 'g-chi-quanhe'), // ✱
   chi('chi-muncuoi', 'Mừng cưới', 'g-chi-quanhe'),
   chi('chi-phungvieng', 'Phúng viếng', 'g-chi-quanhe'),
   chi('chi-bieu', 'Biếu bố mẹ', 'g-chi-quanhe'),
   chi('chi-qua', 'Quà tặng', 'g-chi-quanhe'),
   chi('chi-tuthien', 'Từ thiện', 'g-chi-quanhe'),
 
-  // 12. Kinh doanh
-  chi('g-chi-kinhdoanh', 'Kinh doanh', null, { container: true }),
-  chi('chi-dautu', 'Tiền đầu tư làm ăn', 'g-chi-kinhdoanh'), // ✱
-  chi('chi-thue-kd', 'Tiền thuế kinh doanh', 'g-chi-kinhdoanh'), // ✱
-  chi('chi-kd-khac', 'Chi phí kinh doanh khác', 'g-chi-kinhdoanh'),
+  // 12. Ba mảng kinh doanh, mỗi mảng một nhóm lớn riêng
+  chi('g-chi-thuenha', 'Cho thuê nhà', null, { container: true }),
+  chi('chi-thue-kd', 'Thuế cho thuê nhà', 'g-chi-thuenha'), // ✱
+  chi('chi-cp-thuenha', 'Chi phí cho thuê nhà', 'g-chi-thuenha'),
+
+  chi('g-chi-giatla', 'Giặt là', null, { container: true }),
+  chi('chi-nuoc-giatla', 'Nguyên vật liệu giặt là', 'g-chi-giatla'),
+  chi('chi-cp-giatla', 'Chi phí giặt là', 'g-chi-giatla'),
+
+  chi('g-chi-dropship', 'Dropship', null, { container: true }),
+  chi('chi-dautu', 'Đầu tư dropship', 'g-chi-dropship'), // ✱
+
+  // Biếu xén, quan hệ với cơ quan chức năng: đứng riêng, không thuộc mảng nào
+  chi('chi-tiepkhach', 'Tiền tiếp chính quyền', null), // ✱
+
+  // Mục cũ gộp chung: không chọn được nữa, khoản cũ nằm ở đây phải chọn lại
+  chi('g-chi-kinhdoanh', 'Kinh doanh (số cũ, chưa tách)', null, { container: true }),
+  chi('chi-kd-khac', 'Chi phí kinh doanh khác', 'g-chi-kinhdoanh', { archived: true }),
 
   // 13. Tài chính, nợ
   chi('g-chi-taichinh', 'Tài chính, nợ', null, { container: true }),

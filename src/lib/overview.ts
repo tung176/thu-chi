@@ -1,5 +1,6 @@
 import type { Category } from '../types'
 import { expandIds, hasTxn, sumIds } from './aggregate'
+import { SEGMENTS } from './business'
 
 export interface PieSlice {
   key: string
@@ -31,7 +32,9 @@ const C = {
 export const PIE_THU: PieSlice[] = [
   { key: 'luong', label: 'Tiền lương', ids: ['thu-luong'], color: C.blue },
   { key: 'phong', label: 'Tiền cho thuê phòng', ids: ['thu-phong'], color: C.orange },
-  { key: 'kd', label: 'Tiền kinh doanh', ids: ['thu-kinhdoanh'], color: C.aqua },
+  { key: 'kd', label: 'Kinh doanh (số cũ)', ids: ['thu-kinhdoanh'], color: C.aqua },
+  { key: 'giatla', label: 'Doanh thu giặt là', ids: ['thu-giatla'], color: C.violet },
+  { key: 'dropship', label: 'Doanh thu dropship', ids: ['thu-dropship'], color: C.teal },
   { key: 'dv', label: 'Phí dịch vụ của khách', ids: ['thu-dv'], color: C.yellow },
   { key: 'thukhac', label: 'Thu khác (phát sinh)', ids: ['thu-phatsinh'], color: C.gray },
 ]
@@ -45,7 +48,7 @@ export const PIE_CHI: PieSlice[] = [
   { key: 'dien', label: 'Điện', ids: ['chi-dien'], color: C.yellow },
   { key: 'nuoc', label: 'Nước', ids: ['chi-nuoc'], color: C.magenta },
   { key: 'hoctap', label: 'Học tập', ids: ['g-chi-hoctap'], color: C.green },
-  { key: 'dautu', label: 'Đầu tư làm ăn', ids: ['chi-dautu'], color: C.violet },
+  { key: 'dautu', label: 'Đầu tư dropship', ids: ['chi-dautu'], color: C.violet },
   {
     key: 'no',
     label: 'Trả góp và thẻ',
@@ -76,11 +79,11 @@ export interface Gap {
 export const GAPS: Gap[] = [
   {
     key: 'dien-nuoc',
-    title: 'Điện và nước so với phí dịch vụ',
+    title: 'Điện nước cả tòa nhà so với phí dịch vụ',
     inLabel: 'Phí dịch vụ thu của khách',
     inIds: ['thu-dv'],
-    outLabel: 'Điện + nước nhà và khách',
-    outIds: ['chi-dien', 'chi-nuoc-tien'],
+    outLabel: 'Tiền điện, điện 3 pha, tiền nước',
+    outIds: ['chi-dien', 'chi-nuoc'],
     worse: 'Bù thêm',
     better: 'Dư',
     required: { ids: ['chi-nuoc-tien'], label: 'tiền nước' },
@@ -95,16 +98,16 @@ export const GAPS: Gap[] = [
     worse: 'Bù thêm',
     better: 'Dư',
   },
-  {
-    key: 'kinhdoanh',
-    title: 'Kinh doanh: thu so với đầu tư',
-    inLabel: 'Tiền kinh doanh thu',
-    inIds: ['thu-kinhdoanh'],
-    outLabel: 'Đầu tư làm ăn + nước giặt là',
-    outIds: ['chi-dautu', 'chi-nuoc-giatla'],
+  ...SEGMENTS.map((s) => ({
+    key: s.key,
+    title: `Mảng ${s.name}: thu so với chi`,
+    inLabel: 'Thu',
+    inIds: s.thu,
+    outLabel: 'Chi',
+    outIds: s.chi,
     worse: 'Lỗ',
     better: 'Lãi',
-  },
+  })),
 ]
 
 export interface GapResult {

@@ -457,3 +457,7 @@ html { touch-action: manipulation; }
 
 /* Gợi ý nội dung ngay dưới ô gõ, để bàn phím iPhone không che */
 .note-hints { margin-top: 5px; }
+
+/* Khoản còn phải phân loại, và bảng hỏi mục */
+.todo-btn { width: 100%; margin: 10px 0 0; padding: 11px; border: 1px solid var(--chi); border-radius: 12px; background: var(--card); color: var(--chi); font-weight: 700; }
+.ask-cats { max-height: 52dvh; overflow-y: auto; padding-bottom: 8px; }

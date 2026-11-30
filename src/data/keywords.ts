@@ -4,7 +4,8 @@
 export const KEYWORDS: Record<string, string[]> = {
   // ----- THU -----
   'thu-luong': ['lương', 'nhận lương', 'lương tháng', 'tiền lương', 'thưởng', 'bonus'],
-  'thu-kinhdoanh': ['doanh thu', 'bán hàng', 'lãi kinh doanh', 'thu kinh doanh', 'tiền kinh doanh', 'khách trả hàng'],
+  'thu-giatla': ['doanh thu giặt là', 'thu giặt là', 'tiền thu giặt là', 'thu từ giặt là', 'thu tiệm giặt là'],
+  'thu-dropship': ['doanh thu dropship', 'thu dropship', 'lãi dropship', 'thu từ dropship'],
   'thu-phong-t2': ['phòng tầng 2', 'tiền phòng tầng 2', 'phòng t2', 'thu phòng tầng 2'],
   'thu-phong-t3': ['phòng tầng 3', 'tiền phòng tầng 3', 'phòng t3', 'thu phòng tầng 3'],
   'thu-phong-t4': ['phòng tầng 4', 'tiền phòng tầng 4', 'phòng t4', 'thu phòng tầng 4'],
@@ -31,7 +32,9 @@ export const KEYWORDS: Record<string, string[]> = {
   'chi-dien-tien': ['tiền điện', 'điện', 'evn', 'hóa đơn điện'],
   'chi-dien-3pha': ['điện 3 pha', '3 pha', 'tiền điện 3 pha'],
   'chi-nuoc-tien': ['tiền nước', 'nước', 'nước máy', 'hóa đơn nước'],
-  'chi-nuoc-giatla': ['giặt là', 'nước giặt', 'giặt', 'xả vải', 'bột giặt', 'nước xả', 'tiệm giặt'],
+  'chi-nuoc-giatla': ['nước giặt giặt là', 'nước giặt là', 'bột giặt giặt là', 'nước xả giặt là', 'nguyên liệu giặt là', 'nguyên vật liệu giặt là'],
+  'chi-cp-giatla': ['chi phí giặt là', 'chi phí tiệm giặt là'],
+  'chi-cp-thuenha': ['chi phí cho thuê nhà', 'chi phí thuê nhà', 'chi phí nhà cho thuê'],
   'chi-internet': ['wifi', 'internet', 'mạng', 'fpt', 'cáp quang', 'tiền mạng'],
   'chi-truyenhinh': ['truyền hình', 'k+', 'vtvcab', 'truyền hình cáp'],
   'chi-dienthoai': ['cước điện thoại', 'điện thoại', 'nạp tiền điện thoại', 'nạp điện thoại', 'nạp thẻ', 'sim', '4g', 'viettel', 'mobifone', 'vinaphone', 'gói cước', 'cước'],
@@ -80,9 +83,8 @@ export const KEYWORDS: Record<string, string[]> = {
   'chi-tuthien': ['từ thiện', 'ủng hộ', 'quyên góp', 'thiện nguyện', 'chùa', 'cúng', 'lễ chùa'],
 
   // ----- CHI: kinh doanh, tài chính -----
-  'chi-dautu': ['đầu tư', 'làm ăn', 'vốn kinh doanh', 'nhập hàng', 'hàng về', 'tiền đầu tư làm ăn'],
-  'chi-thue-kd': ['thuế', 'thuế kinh doanh', 'thuế môn bài', 'kê khai thuế'],
-  'chi-kd-khac': ['quảng cáo', 'ads', 'chạy ads', 'facebook ads', 'tiktok ads', 'shipping', 'vận chuyển', 'đóng gói', 'bao bì', 'thuê kho', 'lương nhân viên', 'nhân viên', 'drop'],
+  'chi-dautu': ['dropship', 'đầu tư dropship', 'đầu tư làm ăn', 'tiền đầu tư làm ăn'],
+  'chi-thue-kd': ['thuế', 'thuế cho thuê nhà', 'thuế thuê nhà', 'kê khai thuế'],
   'chi-gopbd': ['trả góp', 'góp tháng', 'kỳ trả góp', 'tiền góp', 'trả góp máy', 'trả góp điện thoại', 'trả góp/bảo dưỡng'],
   'chi-thedao': ['đáo thẻ', 'thẻ tín dụng', 'trả thẻ', 'tất toán thẻ', 'techcombank', 'shinhan', 'woori', 'thẻ'],
   'chi-tranno': ['trả nợ', 'nợ', 'trả tiền vay', 'hoàn nợ'],

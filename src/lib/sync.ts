@@ -2,6 +2,7 @@
 // App không đăng nhập Google; chỉ biết một địa chỉ và một mã bí mật do bạn đặt, lưu trong máy này.
 import type { Category, Txn } from '../types'
 import { CATEGORIES } from '../data/categories'
+import { needsClassify } from './business'
 import { importBackup, type ImportResult } from './backup'
 import { loadCategories, loadTxns } from './db'
 import { parsePlanName, planName } from './plan'
@@ -185,7 +186,8 @@ function pendingOf(all: Txn[], st: State): Txn[] {
 
 export async function countPending(): Promise<number> {
   if (!syncReady()) return 0
-  return pendingOf(await loadTxns(), getSyncState()).length
+  const cats = await allCategories()
+  return pendingOf(await loadTxns(), getSyncState()).filter((t) => !needsClassify(t, cats)).length
 }
 
 /**
@@ -195,7 +197,8 @@ export async function countPending(): Promise<number> {
 export async function pushNow(force = false): Promise<{ pushed: number }> {
   const st = force ? { ...getSyncState(), fullPushed: false } : getSyncState()
   const [all, cats] = await Promise.all([loadTxns(), allCategories()])
-  const pend = pendingOf(all, st)
+  // Khoản còn phải phân loại thì chưa gửi; chọn mục xong nó có thời điểm sửa mới và được gửi.
+  const pend = pendingOf(all, st).filter((t) => !needsClassify(t, cats))
 
   // Danh mục tự tạo, kể cả kế hoạch trả góp (ghi vào tên dạng "Tủ lạnh [1500000|12|2026-01|3]").
   const custom = cats

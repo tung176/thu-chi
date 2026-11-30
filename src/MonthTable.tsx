@@ -2,16 +2,19 @@
 import type { Category, Txn } from './types'
 import {
   buildTree,
+  expandIds,
   kindTotal,
   leafIds,
   nodeTotal,
   sumByLeafMonth,
+  sumIds,
   vnd,
   type RowNode,
 } from './lib/aggregate'
 import { monthLabel, TxnSheet, type Picked } from './TxnSheet'
 import { monthLoanStats } from './lib/overdraft'
 import { planOwedAt } from './lib/plan'
+import { SEGMENTS, UTILITY } from './lib/business'
 
 interface Props {
   categories: Category[]
@@ -91,6 +94,28 @@ export function MonthTable({ categories, txns, months, currentMonth }: Props) {
     )
   }
 
+  const total = (ids: string[], m: string, without: string[] = []) => {
+    const skip = new Set(expandIds(without, categories))
+    return sumIds(
+      expandIds(ids, categories).filter((id) => !skip.has(id)),
+      [m],
+      leaf,
+    )
+  }
+  const signed = (m: string, v: number, cls: string) => (
+    <td key={m} className={`num ${v === 0 ? 'zero' : cls}`}>
+      {v === 0 ? '–' : `${v < 0 ? '−' : ''}${vnd(Math.abs(v))}`}
+    </td>
+  )
+  const section = (label: string) => (
+    <tr className="row kind">
+      <th className="name">{label}</th>
+      {months.map((m) => (
+        <td key={m} className="num" />
+      ))}
+    </tr>
+  )
+
   const kindRow = (label: string, kind: 'thu' | 'chi', tree: RowNode[]) => (
     <tr className={`row kind ${kind}`}>
       <th className="name">{label}</th>
@@ -139,6 +164,34 @@ export function MonthTable({ categories, txns, months, currentMonth }: Props) {
                     {vnd(Math.abs(d))}
                   </td>
                 )
+              })}
+            </tr>
+            {section('LÃI TỪNG MẢNG (Thu − Chi, chưa trừ điện nước dùng chung)')}
+            {SEGMENTS.map((s) => (
+              <tr className="row depth0" key={s.key}>
+                <th className="name">{s.name}</th>
+                {months.map((m) => {
+                  const v = total(s.thu, m) - total(s.chi, m)
+                  return signed(m, v, v < 0 ? 'neg' : 'pos')
+                })}
+              </tr>
+            ))}
+            {section('ĐIỆN NƯỚC CẢ TÒA NHÀ')}
+            <tr className="row depth0">
+              <th className="name">{UTILITY.thu.label}</th>
+              {months.map((m) => cell(m, total(UTILITY.thu.ids, m), undefined, 'thu'))}
+            </tr>
+            {UTILITY.chi.map((u) => (
+              <tr className="row depth0" key={u.label}>
+                <th className="name">{u.label}</th>
+                {months.map((m) => cell(m, total(u.ids, m, u.without), undefined, 'chi'))}
+              </tr>
+            ))}
+            <tr className="row balance">
+              <th className="name">Bạn phải bù (Chi − Thu)</th>
+              {months.map((m) => {
+                const v = UTILITY.chi.reduce((s, u) => s + total(u.ids, m, u.without), 0) - total(UTILITY.thu.ids, m)
+                return signed(m, v, v > 0 ? 'neg' : 'pos')
               })}
             </tr>
             {plans.length > 0 && (

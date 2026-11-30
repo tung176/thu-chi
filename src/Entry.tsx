@@ -12,9 +12,8 @@ import {
   timeStr,
   todayStr,
 } from './lib/entry'
-import { makeCategory, newCategoryName, normalize } from './lib/match'
 import { aiReady, AiError, classifyWithAI, type AiResult } from './lib/ai'
-import { PHATSINH } from './data/categories'
+import { isUnnamed, needsClassify } from './lib/business'
 import { parseQuick } from './lib/quick'
 import { loanIntent, nextDay, withLoanEvent } from './lib/overdraft'
 import { buildPhrases, suggestNotes } from './lib/phrases'
@@ -41,11 +40,19 @@ const keyLabel = (k: Key) => (k === 'back' ? '⌫' : k)
 
 const EXAMPLES = ['đổ xăng 70k', 'cà phê 30k, ăn trưa 50k', 'hôm qua mua cháo 45k', 'nhận lương 36tr']
 
-/** Đang chọn danh mục để làm gì: gán cho khoản đang nhập tay, hoặc đổi mục của một khoản đã lưu. */
+/** Đang chọn danh mục để làm gì: cho khoản đang nhập tay (chọn xong là lưu), hoặc đổi mục của một khoản đã lưu. */
 type Picking = null | { for: 'entry' } | { for: 'txn'; id: string }
 
-/** Cách một khoản được xếp: '' = mục có sẵn, 'new' = mục mới app tạo, 'ai' = AI chọn mục có sẵn, 'ai-new' = AI đề xuất mục mới. */
-type Tag = '' | 'new' | 'ai' | 'ai-new'
+/** App chưa xếp được: hỏi lần lượt từng nội dung, chọn đủ mới ghi. */
+interface Ask {
+  notes: { note: string; amount: number }[]
+  kind: Kind
+  chosen: Map<string, Category>
+  done: (chosen: Map<string, Category>) => void
+}
+
+/** Cách một khoản được xếp: '' = mục có sẵn, 'ai' = AI chọn mục có sẵn. */
+type Tag = '' | 'ai'
 
 interface Undo {
   txnIds: string[]
@@ -89,6 +96,8 @@ export function Entry({
   }, [showWhen])
 
   const [picking, setPicking] = useState<Picking>(null)
+  const [ask, setAsk] = useState<Ask | null>(null)
+  const [todoOpen, setTodoOpen] = useState(false)
   const [undo, setUndo] = useState<Undo | null>(null)
   const undoTimer = useRef<number | undefined>(undefined)
 
@@ -116,7 +125,7 @@ export function Entry({
   }
 
   const line = (cat: Category, amount: number, cats: Category[], tag: Tag, d?: string) => {
-    const mark = tag === 'new' ? ' (mục mới)' : tag === 'ai' ? ' · AI xếp' : tag === 'ai-new' ? ' (mục mới · AI)' : ''
+    const mark = tag === 'ai' ? ' · AI xếp' : ''
     const when = d && d !== todayStr() ? ` · ${d.slice(8)}/${d.slice(5, 7)}` : ''
     return `${cat.kind === 'chi' ? 'Chi' : 'Thu'} ${vnd(amount)} · ${pathOf(cat, cats)}${mark}${when}`
   }
@@ -154,9 +163,9 @@ export function Entry({
           : `Trả thấu chi ${vnd(it.amount)} (không tính vào Chi)`,
       )
     })
-    if (od && loanLines.length > 0) onAddCategory(od)
     const rest = res.items.filter((_, i) => intents[i] === null)
     if (rest.length === 0) {
+      if (od && loanLines.length > 0) onAddCategory(od)
       showUndo({ txnIds: [], catIds: [], lines: loanLines, od: od ? { id: od.id, before: origOd ?? null } : undefined })
       setQuick('')
       setQErr('')
@@ -187,55 +196,52 @@ export function Entry({
       setBusy(false)
     }
 
-    // 3) Ghi.
-    let cats = categories
-    const createdIds: string[] = []
-    const addedIds: string[] = []
-    const lines: string[] = [...loanLines]
-    const base = Date.now()
-
-    rest.forEach((it, i) => {
-      let cat = local[i]?.category
-      let tag: Tag = ''
-      if (!cat) {
-        const r = ai.get(it.note)
-        if (r?.type === 'existing') {
-          cat = r.category
-          tag = 'ai'
-        } else {
-          const kind = r?.type === 'new' ? r.kind : guessKind(it.note)
-          const parentId = r?.type === 'new' ? r.parentId : PHATSINH[kind]
-          const name = r?.type === 'new' ? r.name : it.note
-          // Hai khoản giống nhau trong một câu thì dùng chung một mục mới.
-          const dup = cats.find((c) => c.parentId === parentId && normalize(c.name) === normalize(name))
-          cat = dup ?? makeCategory(name, kind, parentId)
-          if (!dup) {
-            cats = [...cats, cat]
-            createdIds.push(cat.id)
-            onAddCategory(cat)
-          }
-          // Trùng với mục đã có thì không phải "mục mới".
-          tag = dup ? (r?.type === 'new' ? 'ai' : '') : r?.type === 'new' ? 'ai-new' : 'new'
+    // 3) Ghi. Khoản nào máy và AI đều chưa xếp được thì hỏi trước, chọn đủ mới ghi.
+    const write = (chosenByNote: Map<string, Category>) => {
+      if (od && loanLines.length > 0) onAddCategory(od)
+      const addedIds: string[] = []
+      const lines: string[] = [...loanLines]
+      const base = Date.now()
+      rest.forEach((it, i) => {
+        const found = local[i]?.category
+        const fromAi = aiPick(it.note)
+        const cat = found ?? fromAi ?? chosenByNote.get(it.note)
+        if (!cat) return
+        const t: Txn = {
+          id: crypto.randomUUID(),
+          date: it.date,
+          time: it.time,
+          amount: it.amount,
+          categoryId: cat.id,
+          note: it.note,
+          updatedAt: base + i,
         }
-      }
-      const t: Txn = {
-        id: crypto.randomUUID(),
-        date: it.date,
-        time: it.time,
-        amount: it.amount,
-        categoryId: cat.id,
-        note: it.note,
-        updatedAt: base + i,
-      }
-      onAdd(t)
-      addedIds.push(t.id)
-      lines.push(line(cat, it.amount, cats, tag, it.date))
-    })
+        onAdd(t)
+        addedIds.push(t.id)
+        lines.push(line(cat, it.amount, categories, !found && fromAi ? 'ai' : '', it.date))
+      })
+      showUndo({ txnIds: addedIds, catIds: [], lines, od: od && loanLines.length > 0 ? { id: od.id, before: origOd ?? null } : undefined })
+      setQuick('')
+      quickRef.current?.focus()
+    }
+    // AI chỉ được chọn mục đã có tên; đề xuất mục mới thì để bạn quyết.
+    function aiPick(n: string): Category | undefined {
+      const r = ai.get(n)
+      return r?.type === 'existing' && !isUnnamed(r.category, categories) ? r.category : undefined
+    }
 
-    showUndo({ txnIds: addedIds, catIds: createdIds, lines, od: od && loanLines.length > 0 ? { id: od.id, before: origOd ?? null } : undefined })
-    setQuick('')
-    if (aiError) setQErr(`AI chưa dùng được: ${aiError} Khoản này đã được ghi vào Chưa phân loại.`)
-    quickRef.current?.focus()
+    const open = new Map<string, number>()
+    rest.forEach((it, i) => {
+      if (!local[i] && !aiPick(it.note)) open.set(it.note, (open.get(it.note) ?? 0) + it.amount)
+    })
+    if (aiError) setQErr(`AI chưa dùng được: ${aiError}`)
+    if (open.size === 0) {
+      write(new Map())
+      return
+    }
+    const notes = [...open].map(([note, amount]) => ({ note, amount }))
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    setAsk({ notes, kind: guessKind(notes[0].note), chosen: new Map(), done: write })
   }
 
   // ===== Nhập tay =====
@@ -265,18 +271,7 @@ export function Entry({
 
   const canSave = amount > 0 && (!!chosen || text.length > 0)
 
-  const saveManual = () => {
-    if (!canSave) return
-    let cat = chosen ?? suggestion?.category
-    const created: string[] = []
-    let all = categories
-    const isNew = !cat
-    if (!cat) {
-      cat = makeCategory(text, kind)
-      all = [...categories, cat]
-      created.push(cat.id)
-      onAddCategory(cat)
-    }
+  const saveWith = (cat: Category) => {
     const now = new Date()
     const t: Txn = {
       id: crypto.randomUUID(),
@@ -288,7 +283,7 @@ export function Entry({
       updatedAt: now.getTime(),
     }
     onAdd(t)
-    showUndo({ txnIds: [t.id], catIds: created, lines: [line(cat, amount, all, isNew ? 'new' : '', t.date)] })
+    showUndo({ txnIds: [t.id], catIds: [], lines: [line(cat, amount, categories, '', t.date)] })
     setExpr('')
     setCatId(null)
     setNote('')
@@ -296,9 +291,26 @@ export function Entry({
     setTime(null)
   }
 
+  const saveManual = () => {
+    if (!canSave) return
+    const cat = chosen ?? suggestion?.category
+    if (cat) saveWith(cat)
+    else setPicking({ for: 'entry' })
+  }
+
+  /** Chọn mục cho nội dung đang hỏi; đủ hết thì ghi. */
+  const answer = (c: Category) => {
+    if (!ask) return
+    const chosenNow = new Map(ask.chosen).set(ask.notes[ask.chosen.size].note, c)
+    if (chosenNow.size === ask.notes.length) {
+      setAsk(null)
+      ask.done(chosenNow)
+    } else setAsk({ ...ask, chosen: chosenNow, kind: guessKind(ask.notes[chosenNow.size].note) })
+  }
+
   // ===== Bảng chọn danh mục =====
   const pickFromSheet = (c: Category) => {
-    if (picking?.for === 'entry') setCatId(c.id)
+    if (picking?.for === 'entry') saveWith(c)
     else if (picking?.for === 'txn') {
       const t = txns.find((x) => x.id === picking.id)
       if (t) onUpdate({ ...t, categoryId: c.id, updatedAt: Date.now() })
@@ -310,9 +322,17 @@ export function Entry({
     picking?.for === 'txn'
       ? (categories.find((c) => c.id === txns.find((t) => t.id === picking.id)?.categoryId)?.kind ?? kind)
       : kind
+  const askKind = ask?.kind ?? sheetKind
   const sheetCats = useMemo(
-    () => rankByUse(selectable(categories, sheetKind), txns),
-    [categories, sheetKind, txns],
+    () => rankByUse(selectable(categories, askKind), txns).filter((c) => !isUnnamed(c, categories)),
+    [categories, askKind, txns],
+  )
+  const todo = useMemo(
+    () =>
+      txns
+        .filter((t) => needsClassify(t, categories))
+        .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)),
+    [txns, categories],
   )
   const sheetCurrent =
     picking?.for === 'txn' ? txns.find((t) => t.id === picking.id)?.categoryId : catId
@@ -371,6 +391,39 @@ export function Entry({
               {ex}
             </button>
           ))}
+        </div>
+      )}
+
+      {!manual && todo.length > 0 && (
+        <button className="todo-btn" onClick={() => setTodoOpen(true)}>
+          Cần phân loại ({todo.length})
+        </button>
+      )}
+
+      {todoOpen && !picking && (
+        <div className="backdrop" onClick={() => setTodoOpen(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <div className="sheet-title">Cần phân loại ({todo.length})</div>
+              <button className="close" onClick={() => setTodoOpen(false)} aria-label="Đóng">
+                ✕
+              </button>
+            </div>
+            <ul className="txn-list">
+              {todo.map((t) => (
+                <li key={t.id} className="pick" onClick={() => setPicking({ for: 'txn', id: t.id })}>
+                  <div>
+                    <div className="t-main">{t.note || nameOf(t.categoryId)}</div>
+                    <div className="muted r-sub">
+                      {t.date.split('-').reverse().join('/')} · đang ở {nameOf(t.categoryId)}
+                    </div>
+                  </div>
+                  <div className="t-amt">{vnd(t.amount)}</div>
+                </li>
+              ))}
+              {todo.length === 0 && <li className="muted">Đã phân loại hết.</li>}
+            </ul>
+          </div>
         </div>
       )}
 
@@ -504,9 +557,7 @@ export function Entry({
                   Sẽ ghi vào <b>{pathOf(suggestion.category, categories)}</b>
                 </>
               ) : (
-                <>
-                  Mục mới <b>{newCategoryName(text)}</b> sẽ được tạo trong Chưa phân loại
-                </>
+                <>Chưa rõ mục: lưu xong sẽ hỏi bạn chọn</>
               )}
             </div>
           )}
@@ -566,12 +617,53 @@ export function Entry({
         </div>
       )}
 
+      {ask && (
+        <div className="backdrop">
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <div>
+                <div className="sheet-title">Khoản này thuộc mục nào?</div>
+                <div className="sheet-sub">
+                  {ask.notes[ask.chosen.size].note} · {vnd(ask.notes[ask.chosen.size].amount)} ₫
+                  {ask.notes.length > 1 ? ` (${ask.chosen.size + 1}/${ask.notes.length})` : ''}
+                </div>
+              </div>
+              <button
+                className="close"
+                aria-label="Hủy, chưa ghi gì"
+                onClick={() => {
+                  setAsk(null)
+                  setQErr('Chưa ghi gì. Bấm Ghi lại khi bạn muốn chọn mục.')
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="seg" role="tablist">
+              <button className={ask.kind === 'chi' ? 'on chi' : ''} onClick={() => setAsk({ ...ask, kind: 'chi' })}>
+                Chi
+              </button>
+              <button className={ask.kind === 'thu' ? 'on thu' : ''} onClick={() => setAsk({ ...ask, kind: 'thu' })}>
+                Thu
+              </button>
+            </div>
+            <div className="chips ask-cats">
+              {sheetCats.map((c) => (
+                <button key={c.id} className="chip" onClick={() => answer(c)}>
+                  {labelOf(c, categories)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {picking && (
         <div className="backdrop" onClick={() => setPicking(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
               <div className="sheet-title">
-                {picking.for === 'txn' ? 'Đổi danh mục' : 'Tất cả danh mục'} {sheetKind === 'chi' ? 'chi' : 'thu'}
+                {picking.for === 'txn' ? 'Đổi danh mục' : 'Chọn mục để lưu khoản'} {sheetKind === 'chi' ? 'chi' : 'thu'}
               </div>
               <button className="close" onClick={() => setPicking(null)} aria-label="Đóng">✕</button>
             </div>

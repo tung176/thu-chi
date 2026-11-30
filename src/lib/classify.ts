@@ -3,6 +3,7 @@
 import type { Category, Kind, Txn } from '../types'
 import { KEYWORDS, THU_WORDS } from '../data/keywords'
 import { labelOf, selectable } from './entry'
+import { isUnnamed } from './business'
 import { normalize, same, similarity, THRESHOLD, tokens, tokensAll } from './match'
 
 export type Via = 'memory' | 'dict' | 'name'
@@ -15,9 +16,11 @@ export interface Classified {
 type Best = { category: Category; contain: number; jaccard: number }
 
 function pool(categories: Category[], kind?: Kind): Category[] {
-  return kind
+  const all = kind
     ? selectable(categories, kind)
     : [...selectable(categories, 'chi'), ...selectable(categories, 'thu')]
+  // Không bao giờ tự xếp vào chỗ "tiền không tên".
+  return all.filter((c) => !isUnnamed(c, categories))
 }
 
 export function classify(
@@ -54,6 +57,10 @@ export function classify(
       memHit = { category: cat, len: mt.length }
   }
   if (memHit) return { category: (memHit as { category: Category }).category, via: 'memory' }
+
+  // Đồ giặt mà không ghi rõ "giặt là" thì có thể là đồ dùng gia đình: để bạn tự chọn.
+  const flat = ` ${norm} `
+  if (/ (nuoc giat|bot giat|nuoc xa|xa vai|giat) /.test(flat) && !/ (giat la|may giat) /.test(flat)) return null
 
   // 2. Từ điển từ khóa: cụm từ dài nhất khớp nguyên từ thì thắng.
   // Câu có gõ dấu thì so khớp giữ nguyên dấu (để "cuối" không nhầm với "cưới", "xăng" không nhầm với "tầng");

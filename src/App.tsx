@@ -17,7 +17,6 @@ import {
 import { loanIntent, nextDay, withLoanEvent } from './lib/overdraft'
 import { addMonths } from './lib/plan'
 import { withDerived } from './lib/derived'
-import { isUnclassified, reclassTarget } from './lib/reclass'
 import { buildPhrases, hasMarks, unify } from './lib/phrases'
 import type { Category, History, Txn } from './types'
 
@@ -180,39 +179,6 @@ export default function App() {
       if (!t.summary || t.deleted) continue
       if (Number(t.date.slice(8)) < 28) continue
       updateTxn({ ...t, date: addMonths(t.date.slice(0, 7), 1) + '-01', updatedAt: Date.now() })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [txns])
-
-  // Một lần: khoản cũ đang ở "Chưa phân loại" mà anh đã dặn mục đúng thì chuyển sang mục đó; mục tự tạo bị bỏ trống thì xóa.
-  const reclassed = useRef(false)
-  useEffect(() => {
-    if (!txns || reclassed.current) return
-    reclassed.current = true
-    const moved = new Set<string>()
-    const from = new Set<string>()
-    // Lần đầu (v2): mọi khoản Chi còn ở "Chưa phân loại" mà không có quy tắc riêng thì xếp vào Tiền ăn gia đình (chi tiêu bố mẹ), theo lời anh.
-    let sweep = false
-    try {
-      sweep = localStorage.getItem('tc-sweep-v2') !== '1'
-      if (sweep) localStorage.setItem('tc-sweep-v2', '1')
-    } catch {
-      sweep = false
-    }
-    for (const t of txns) {
-      if (t.deleted) continue
-      const cat = categories.find((c) => c.id === t.categoryId)
-      if (!isUnclassified(cat, categories)) continue
-      const target = t.summary ? null : reclassTarget(t.note)
-      const dest = target ?? (sweep && cat?.kind !== 'thu' ? 'chi-angd' : null)
-      if (!dest || t.categoryId === dest) continue
-      updateTxn({ ...t, categoryId: dest, updatedAt: Date.now() })
-      moved.add(t.id)
-      from.add(t.categoryId)
-    }
-    for (const id of from) {
-      if (!id.startsWith('u-')) continue
-      if (!txns.some((x) => x.categoryId === id && !x.deleted && !moved.has(x.id))) removeCategory(id)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [txns])

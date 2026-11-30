@@ -284,6 +284,42 @@ function grp_(group, item) {
   return group;
 }
 
+// Ba mảng kinh doanh: mỗi mảng lấy theo tên nhóm lớn ở cột Nhóm lớn.
+var SEGMENTS = [
+  ['Cho thuê nhà', 'Tiền phòng', 'Cho thuê nhà'],
+  ['Giặt là', 'Doanh thu giặt là', 'Giặt là'],
+  ['Dropship', 'Doanh thu dropship', 'Dropship']
+];
+// Điện nước cả tòa nhà. Internet và truyền hình không tính vì khách được dùng miễn phí.
+var UTIL_LABELS = ['Phí dịch vụ thu của khách', 'Chi tiền điện', 'Chi tiền điện 3 pha', 'Chi tiền nước'];
+
+// Một dòng giao dịch thuộc dòng nào của bảng điện nước (0 đến 3), -1 là không thuộc.
+function utilIndex_(loai, group, item) {
+  if (loai === 'Thu') return group === 'Tiền phí dịch vụ' ? 0 : -1;
+  if (group !== 'Điện nước, tiện ích' || /giặt/i.test(item)) return -1;
+  if (/3 pha/.test(item)) return 2;
+  if (/^(Tiền điện|Điện)/.test(item)) return 1;
+  if (/^(Tiền nước|Nước)/.test(item)) return 3;
+  return -1;
+}
+
+function bizNew_() {
+  return { seg: [0, 0, 0], util: [0, 0, 0, 0] };
+}
+
+function bizAdd_(b, loai, group, item, amt) {
+  for (var i = 0; i < SEGMENTS.length; i++) {
+    if (loai === 'Thu' && group === SEGMENTS[i][1]) b.seg[i] += amt;
+    if (loai === 'Chi' && group === SEGMENTS[i][2]) b.seg[i] -= amt;
+  }
+  var u = utilIndex_(loai, group, item);
+  if (u >= 0) b.util[u] += amt;
+}
+
+function mustPay_(b) {
+  return b.util[1] + b.util[2] + b.util[3] - b.util[0];
+}
+
 function buildMonthly_(ss, catalog) {
   var tx = ss.getSheetByName(TX_SHEET);
   if (!tx || tx.getLastRow() < 2) return;
@@ -340,11 +376,15 @@ function buildMonthly_(ss, catalog) {
   // Tính sẵn bằng mã (không dùng công thức để khỏi phụ thuộc kiểu gõ công thức của từng ngôn ngữ Google Sheets).
   // Bảng được dựng lại sau mỗi lần app đồng bộ.
   var sums = {};
+  var biz = {};
   for (var k = 0; k < vals.length; k++) {
     var v = vals[k];
     if (!text_(v[ID_COL - 1]) || isTrue_(v[11])) continue;
     var key2 = dateText_(ss, v[0]).slice(0, 7) + '|' + text_(v[2]) + '|' + grp_(text_(v[3]), text_(v[4]));
     sums[key2] = (sums[key2] || 0) + (Number(v[6]) || 0);
+    var bm = dateText_(ss, v[0]).slice(0, 7);
+    if (!biz[bm]) biz[bm] = bizNew_();
+    bizAdd_(biz[bm], text_(v[2]), text_(v[3]), text_(v[4]), Number(v[6]) || 0);
   }
   var thuRow = ['THU', ''];
   var chiRow = ['CHI', ''];
@@ -378,7 +418,34 @@ function buildMonthly_(ss, catalog) {
     chiRow.push(tC);
     conRow.push(tT - tC);
   }
-  sh.getRange(1, cols + 2).setValue('Bản mã: số tính sẵn v6 (tháng mới ở bên trái), cập nhật ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM HH:mm'));
+  // Hai khối cuối bảng: lãi từng mảng và điện nước cả tòa nhà (ô bằng 0 để trống).
+  var extra = [];
+  var blank = ['', ''];
+  for (var b0 = 0; b0 < list.length; b0++) blank.push('');
+  var addRow = function (a, b2, pick) {
+    var row = [a, b2];
+    for (var c2 = 0; c2 < list.length; c2++) row.push(pick ? pick(biz[list[c2]] || bizNew_()) || '' : '');
+    extra.push(row);
+  };
+  extra.push(blank);
+  addRow('LÃI TỪNG MẢNG (Thu − Chi)', '', null);
+  SEGMENTS.forEach(function (sg, i3) {
+    addRow('Lãi', sg[0], function (x) { return x.seg[i3]; });
+  });
+  extra.push(blank);
+  addRow('ĐIỆN NƯỚC CẢ TÒA NHÀ', '', null);
+  UTIL_LABELS.forEach(function (name, i4) {
+    addRow('Điện nước', name, function (x) { return x.util[i4]; });
+  });
+  addRow('Điện nước', 'Bạn phải bù (Chi − Thu)', mustPay_);
+  var extraAt = first5 + d.length;
+  sh.getRange(extraAt, 1, extra.length, cols).setValues(extra);
+  sh.getRange(extraAt, 3, extra.length, list.length).setNumberFormat('#,##0;-#,##0;');
+  sh.getRange(extraAt + 1, 1, 1, cols).setFontWeight('bold').setBackground('#fff2cc');
+  sh.getRange(extraAt + 6, 1, 1, cols).setFontWeight('bold').setBackground('#cfe2f3');
+  sh.getRange(extraAt + extra.length - 1, 1, 1, cols).setFontWeight('bold');
+
+  sh.getRange(1, cols + 2).setValue('Bản mã: số tính sẵn v7 (có lãi từng mảng, điện nước), cập nhật ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM HH:mm'));
   sh.getRange(2, 1, 3, cols).setValues([thuRow, chiRow, conRow]);
   if (d.length) sh.getRange(first5, 1, d.length, cols).setValues(d);
   sh.getRange(2, 3, 3 + d.length, list.length).setNumberFormat('#,##0;-#,##0;');
@@ -481,13 +548,14 @@ function html_(s) {
 
 // Cộng Thu, Chi và Chi theo nhóm lớn của một tháng (yyyy-MM) từ trang GiaoDich.
 function monthTotals_(ss, vals, ym) {
-  var t = { thu: 0, chi: 0, groups: {}, count: 0 };
+  var t = { thu: 0, chi: 0, groups: {}, count: 0, biz: bizNew_() };
   for (var i = 0; i < vals.length; i++) {
     var r = vals[i];
     if (!text_(r[ID_COL - 1]) || isTrue_(r[11])) continue;
     if (dateText_(ss, r[0]).slice(0, 7) !== ym) continue;
     var amt = Number(r[6]) || 0;
     t.count++;
+    bizAdd_(t.biz, text_(r[2]), text_(r[3]), text_(r[4]), amt);
     if (text_(r[2]) === 'Thu') t.thu += amt;
     else {
       t.chi += amt;
@@ -553,6 +621,14 @@ function sendReport_(ym, suffix) {
   }
   body += table('Tổng hợp', summary);
   if (detail.length) body += table('Chi theo nhóm lớn', detail);
+  body += table('Lãi từng mảng (Thu − Chi, chưa trừ điện nước dùng chung)', SEGMENTS.map(function (sg, i) {
+    return [sg[0], cur.biz.seg[i], prev.biz.seg[i]];
+  }));
+  var utilRows = UTIL_LABELS.map(function (name, i) {
+    return [name, cur.biz.util[i], prev.biz.util[i]];
+  });
+  utilRows.push(['Bạn phải bù (Chi − Thu)', mustPay_(cur.biz), mustPay_(prev.biz)]);
+  body += table('Điện nước cả tòa nhà', utilRows);
   body += '<p style="color:#666">' + fresh + ' Đơn vị: đồng.</p>';
   lines.push(fresh + ' Đơn vị: đồng.');
 
