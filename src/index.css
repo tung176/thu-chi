@@ -461,3 +461,13 @@ html { touch-action: manipulation; }
 /* Khoản còn phải phân loại, và bảng hỏi mục */
 .todo-btn { width: 100%; margin: 10px 0 0; padding: 11px; border: 1px solid var(--chi); border-radius: 12px; background: var(--card); color: var(--chi); font-weight: 700; }
 .ask-cats { max-height: 52dvh; overflow-y: auto; padding-bottom: 8px; }
+
+/* Bảng chọn mục: cao cố định, tiêu đề và ô tìm đứng yên, chỉ danh sách cuộn */
+.sheet.picker { height: 85dvh; max-height: 85dvh; }
+.picker .sheet-head, .picker-top { flex: none; }
+.picker-top { padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.picker-top .seg { margin: 0 0 8px; }
+.picker-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--muted); }
+.picker-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font-size: 16px; padding: 9px 0; outline: none; }
+.picker .txn-list { flex: 1; min-height: 0; overflow-y: scroll; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.picker .txn-list li.pick { cursor: pointer; }

@@ -14,6 +14,7 @@ import {
 } from './lib/entry'
 import { aiReady, AiError, classifyWithAI, type AiResult } from './lib/ai'
 import { isUnnamed, needsClassify } from './lib/business'
+import { CategorySheet } from './CategorySheet'
 import { parseQuick } from './lib/quick'
 import { loanIntent, nextDay, withLoanEvent } from './lib/overdraft'
 import { buildPhrases, suggestNotes } from './lib/phrases'
@@ -618,27 +619,14 @@ export function Entry({
       )}
 
       {ask && (
-        <div className="backdrop">
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-head">
-              <div>
-                <div className="sheet-title">Khoản này thuộc mục nào?</div>
-                <div className="sheet-sub">
-                  {ask.notes[ask.chosen.size].note} · {vnd(ask.notes[ask.chosen.size].amount)} ₫
-                  {ask.notes.length > 1 ? ` (${ask.chosen.size + 1}/${ask.notes.length})` : ''}
-                </div>
-              </div>
-              <button
-                className="close"
-                aria-label="Hủy, chưa ghi gì"
-                onClick={() => {
-                  setAsk(null)
-                  setQErr('Chưa ghi gì. Bấm Ghi lại khi bạn muốn chọn mục.')
-                }}
-              >
-                ✕
-              </button>
-            </div>
+        <CategorySheet
+          // Sang nội dung mới hoặc đổi Chi/Thu thì ô tìm trở về trống.
+          key={`ask-${ask.chosen.size}-${ask.kind}`}
+          title="Khoản này thuộc mục nào?"
+          sub={`${ask.notes[ask.chosen.size].note} · ${vnd(ask.notes[ask.chosen.size].amount)} ₫${
+            ask.notes.length > 1 ? ` (${ask.chosen.size + 1}/${ask.notes.length})` : ''
+          }`}
+          extra={
             <div className="seg" role="tablist">
               <button className={ask.kind === 'chi' ? 'on chi' : ''} onClick={() => setAsk({ ...ask, kind: 'chi' })}>
                 Chi
@@ -647,36 +635,28 @@ export function Entry({
                 Thu
               </button>
             </div>
-            <div className="chips ask-cats">
-              {sheetCats.map((c) => (
-                <button key={c.id} className="chip" onClick={() => answer(c)}>
-                  {labelOf(c, categories)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+          }
+          cats={sheetCats}
+          categories={categories}
+          closeLabel="Hủy, chưa ghi gì"
+          onClose={() => {
+            setAsk(null)
+            setQErr('Chưa ghi gì. Bấm Ghi lại khi bạn muốn chọn mục.')
+          }}
+          onPick={answer}
+        />
       )}
 
       {picking && (
-        <div className="backdrop" onClick={() => setPicking(null)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-head">
-              <div className="sheet-title">
-                {picking.for === 'txn' ? 'Đổi danh mục' : 'Chọn mục để lưu khoản'} {sheetKind === 'chi' ? 'chi' : 'thu'}
-              </div>
-              <button className="close" onClick={() => setPicking(null)} aria-label="Đóng">✕</button>
-            </div>
-            <ul className="txn-list">
-              {sheetCats.map((c) => (
-                <li key={c.id} className="pick" onClick={() => pickFromSheet(c)}>
-                  <div className="t-main">{pathOf(c, categories)}</div>
-                  {sheetCurrent === c.id && <div className="thu">✓</div>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+        <CategorySheet
+          title={`${picking.for === 'txn' ? 'Đổi danh mục' : 'Chọn mục để lưu khoản'} ${sheetKind === 'chi' ? 'chi' : 'thu'}`}
+          cats={sheetCats}
+          categories={categories}
+          current={sheetCurrent}
+          onClose={() => setPicking(null)}
+          closeOnBackdrop
+          onPick={pickFromSheet}
+        />
       )}
     </div>
   )
