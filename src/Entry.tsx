@@ -17,6 +17,7 @@ import { aiReady, AiError, classifyWithAI, type AiResult } from './lib/ai'
 import { PHATSINH } from './data/categories'
 import { parseQuick } from './lib/quick'
 import { loanIntent, nextDay, withLoanEvent } from './lib/overdraft'
+import { buildPhrases, suggestNotes } from './lib/phrases'
 
 interface Props {
   categories: Category[]
@@ -245,8 +246,12 @@ export function Entry({
   )
   const templates = useMemo(() => recurringTemplates(cats, txns), [cats, txns])
   const chosen = catId ? categories.find((c) => c.id === catId) : undefined
-  const top = cats.slice(0, 6)
   const text = note.trim()
+  const phrases = useMemo(() => buildPhrases(txns, categories), [txns, categories])
+  const noteHints = useMemo(
+    () => (manual ? suggestNotes(text, phrases, categories, kind) : []),
+    [manual, text, phrases, categories, kind],
+  )
 
   const suggestion = useMemo(
     () => (manual && !catId && text ? classify(text, categories, txns, kind) : null),
@@ -437,8 +442,10 @@ export function Entry({
                     key={t.category.id}
                     className="chip tpl"
                     onClick={() => {
-                      setCatId(t.category.id)
-                      setExpr(String(t.amount))
+                      // Chạm lại lần nữa để bỏ chọn.
+                      const on = catId === t.category.id
+                      setCatId(on ? null : t.category.id)
+                      setExpr(on ? '' : String(t.amount))
                     }}
                   >
                     {labelOf(t.category, categories)} · {vnd(t.amount)}
@@ -448,38 +455,48 @@ export function Entry({
             </>
           )}
 
-          <div className="mini">Danh mục (không bắt buộc)</div>
-          <div className="chips">
-            {top.map((c) => (
-              <button
-                key={c.id}
-                className={`chip ${catId === c.id ? 'sel' : ''}`}
-                onClick={() => setCatId(catId === c.id ? null : c.id)}
-              >
-                {labelOf(c, categories)}
-              </button>
-            ))}
-            {cats.length > top.length && (
-              <button className="chip more" onClick={() => setPicking({ for: 'entry' })}>
-                Tất cả ›
-              </button>
-            )}
-          </div>
-          {chosen && !top.some((c) => c.id === chosen.id) && (
-            <div className="picked">Đã chọn: {pathOf(chosen, categories)}</div>
-          )}
+          {chosen && <div className="picked">Đã chọn: {pathOf(chosen, categories)}</div>}
 
-          <div className="when">
+          {/* Bấm Enter (Xong) trên bàn phím iPhone là lưu luôn. */}
+          <form
+            className="when"
+            onSubmit={(e) => {
+              e.preventDefault()
+              saveManual()
+              ;(document.activeElement as HTMLElement | null)?.blur()
+            }}
+          >
             <input
               className="note"
               placeholder="Nội dung, ví dụ: xăng xe máy"
               value={note}
               onChange={(e) => setNote(e.target.value)}
+              enterKeyHint="done"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              autoComplete="off"
             />
-            <button className="chip" onClick={() => setShowWhen((v) => !v)}>
+            <button type="button" className="chip" onClick={() => setShowWhen((v) => !v)}>
               {date && date !== todayStr() ? date.split('-').reverse().join('/') : 'Hôm nay'}
             </button>
-          </div>
+          </form>
+          {noteHints.length > 0 && (
+            <div className="chips note-hints">
+              {noteHints.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  className="chip"
+                  // Không để ô nội dung mất con trỏ, bàn phím vẫn mở để bấm Enter.
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={() => setNote(h)}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+          )}
           {!chosen && text && (
             <div className="suggest">
               {suggestion ? (
@@ -528,7 +545,7 @@ export function Entry({
               {canSave
                 ? `Lưu ${kind === 'chi' ? 'khoản chi' : 'khoản thu'} ${vnd(amount)} ₫`
                 : amount > 0
-                  ? 'Gõ nội dung hoặc chọn danh mục'
+                  ? 'Gõ nội dung để lưu'
                   : 'Nhập số tiền'}
             </button>
           </div>

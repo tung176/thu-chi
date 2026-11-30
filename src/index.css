@@ -454,3 +454,6 @@ html { touch-action: manipulation; }
 .day-items li.tap { cursor: pointer; flex-wrap: wrap; }
 .di-edit { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .di-edit input { flex: 1; min-width: 130px; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+
+/* Gợi ý nội dung ngay dưới ô gõ, để bàn phím iPhone không che */
+.note-hints { margin-top: 5px; }

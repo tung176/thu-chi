@@ -431,3 +431,136 @@ function pull_(ss) {
   }
   return { ok: true, txns: txns, categories: categories };
 }
+
+// ---------- Báo cáo chi tiêu hằng tháng qua email ----------
+// Cách bật: chọn hàm batBaoCaoThang ở thanh trên rồi bấm Chạy MỘT lần, và đồng ý cấp quyền.
+// Muốn xem thư mẫu ngay: chạy hàm guiThuThu (lấy số của tháng hiện tại tính đến lúc chạy).
+// Thư gửi về địa chỉ Google đang chạy đoạn mã này. Muốn gửi địa chỉ khác: Cài đặt dự án > Thuộc tính tập lệnh,
+// thêm thuộc tính EMAIL_BAO_CAO.
+var REPORT_TZ = 'Asia/Ho_Chi_Minh';
+
+function batBaoCaoThang() {
+  var old = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < old.length; i++) {
+    if (old[i].getHandlerFunction() === 'guiBaoCaoThang') ScriptApp.deleteTrigger(old[i]);
+  }
+  // Google chạy trong khoảng quanh 7 giờ sáng (có thể lệch khoảng 15 phút).
+  ScriptApp.newTrigger('guiBaoCaoThang').timeBased().onMonthDay(1).atHour(7).nearMinute(0).inTimezone(REPORT_TZ).create();
+  Logger.log('Đã hẹn gửi báo cáo khoảng 7 giờ sáng ngày 1 hằng tháng tới: ' + reportTo_());
+}
+
+// Hẹn giờ gọi hàm này vào ngày 1: gửi báo cáo của tháng vừa hết (từ ngày 1 đến ngày cuối tháng).
+function guiBaoCaoThang() {
+  var thisMonth = Utilities.formatDate(new Date(), REPORT_TZ, 'yyyy-MM-dd').slice(0, 7);
+  sendReport_(monthAdd_(thisMonth, -1), '');
+}
+
+function guiThuThu() {
+  var today = Utilities.formatDate(new Date(), REPORT_TZ, 'yyyy-MM-dd');
+  sendReport_(today.slice(0, 7), ' (thư thử, số tính đến lúc gửi)');
+}
+
+function reportTo_() {
+  return PropertiesService.getScriptProperties().getProperty('EMAIL_BAO_CAO') || Session.getEffectiveUser().getEmail();
+}
+
+function money_(n) {
+  var s = String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (n < 0 ? '−' : '') + s;
+}
+
+function change_(now, before) {
+  var d = now - before;
+  if (d === 0) return 'không đổi';
+  return (d > 0 ? 'tăng ' : 'giảm ') + money_(Math.abs(d));
+}
+
+function html_(s) {
+  return text_(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// Cộng Thu, Chi và Chi theo nhóm lớn của một tháng (yyyy-MM) từ trang GiaoDich.
+function monthTotals_(ss, vals, ym) {
+  var t = { thu: 0, chi: 0, groups: {}, count: 0 };
+  for (var i = 0; i < vals.length; i++) {
+    var r = vals[i];
+    if (!text_(r[ID_COL - 1]) || isTrue_(r[11])) continue;
+    if (dateText_(ss, r[0]).slice(0, 7) !== ym) continue;
+    var amt = Number(r[6]) || 0;
+    t.count++;
+    if (text_(r[2]) === 'Thu') t.thu += amt;
+    else {
+      t.chi += amt;
+      var g = grp_(text_(r[3]), text_(r[4])) || 'Chưa phân loại';
+      t.groups[g] = (t.groups[g] || 0) + amt;
+    }
+  }
+  return t;
+}
+
+function sendReport_(ym, suffix) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  migrate_(ss);
+  var sh = ss.getSheetByName(TX_SHEET);
+  var vals = sh && sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, TX_N).getValues() : [];
+  var prevYm = monthAdd_(ym, -1);
+  var cur = monthTotals_(ss, vals, ym);
+  var prev = monthTotals_(ss, vals, prevYm);
+  var y = Number(ym.slice(0, 4));
+  var m = Number(ym.slice(5, 7));
+  var lastDay = new Date(y, m, 0).getDate();
+  var label = 'tháng ' + m + '/' + y;
+  var prevLabel = 'tháng ' + Number(prevYm.slice(5, 7)) + '/' + prevYm.slice(0, 4);
+
+  // Lần cuối app gửi khoản mới lên: để biết số trong thư có đủ không.
+  var newest = 0;
+  for (var i = 0; i < vals.length; i++) newest = Math.max(newest, Number(vals[i][10]) || 0);
+  var fresh = newest ? 'Khoản được ghi hoặc sửa gần nhất đã lên Sheet: ' + Utilities.formatDate(new Date(newest), REPORT_TZ, 'HH:mm dd/MM/yyyy') + '.' : '';
+
+  var summary = [
+    ['Thu', cur.thu, prev.thu],
+    ['Chi', cur.chi, prev.chi],
+    ['Còn lại (Thu − Chi)', cur.thu - cur.chi, prev.thu - prev.chi]
+  ];
+  var names = Object.keys(cur.groups);
+  for (var k in prev.groups) if (cur.groups[k] === undefined) names.push(k);
+  names.sort(function (a, b) { return (cur.groups[b] || 0) - (cur.groups[a] || 0); });
+  var detail = [];
+  for (var n = 0; n < names.length; n++) detail.push([names[n], cur.groups[names[n]] || 0, prev.groups[names[n]] || 0]);
+
+  var mm = ym.slice(5, 7);
+  var period = 'Từ ngày 01/' + mm + '/' + y + ' đến ngày ' + lastDay + '/' + mm + '/' + y;
+  var lines = ['Báo cáo chi tiêu ' + label + suffix, period, ''];
+  var cell = 'padding:6px 10px;border:1px solid #ddd';
+  var table = function (title, rows) {
+    var h = '<h3>' + title + '</h3><table style="border-collapse:collapse"><tr>' +
+      ['', label, 'So với ' + prevLabel].map(function (x) { return '<th style="' + cell + '">' + x + '</th>'; }).join('') + '</tr>';
+    lines.push(title);
+    for (var j = 0; j < rows.length; j++) {
+      var row = rows[j];
+      var diff = change_(row[1], row[2]);
+      h += '<tr><td style="' + cell + '">' + html_(row[0]) + '</td><td style="' + cell + ';text-align:right">' + money_(row[1]) + '</td><td style="' + cell + '">' + diff + '</td></tr>';
+      lines.push('- ' + row[0] + ': ' + money_(row[1]) + ' (' + diff + ')');
+    }
+    lines.push('');
+    return h + '</table>';
+  };
+  var body = '<h2>Báo cáo chi tiêu ' + label + suffix + '</h2><p>' + period + '</p>';
+  if (!cur.count) {
+    var none = 'Chưa có khoản nào của ' + label + ' trong Google Sheet. Hãy kiểm tra app đã sao lưu chưa.';
+    body += '<p><b>' + none + '</b></p>';
+    lines.push(none);
+  }
+  body += table('Tổng hợp', summary);
+  if (detail.length) body += table('Chi theo nhóm lớn', detail);
+  body += '<p style="color:#666">' + fresh + ' Đơn vị: đồng.</p>';
+  lines.push(fresh + ' Đơn vị: đồng.');
+
+  MailApp.sendEmail({
+    to: reportTo_(),
+    subject: 'Thu Chi: báo cáo ' + label + suffix,
+    body: lines.join('\n'),
+    htmlBody: body
+  });
+  Logger.log('Đã gửi báo cáo ' + label + ' tới ' + reportTo_());
+}

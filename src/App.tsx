@@ -18,6 +18,7 @@ import { loanIntent, nextDay, withLoanEvent } from './lib/overdraft'
 import { addMonths } from './lib/plan'
 import { withDerived } from './lib/derived'
 import { isUnclassified, reclassTarget } from './lib/reclass'
+import { buildPhrases, hasMarks, unify } from './lib/phrases'
 import type { Category, History, Txn } from './types'
 
 type Tab = 'entry' | 'days' | 'overview' | 'table' | 'settings'
@@ -111,7 +112,9 @@ export default function App() {
     setTxns(t.filter((x) => !x.deleted))
   }
 
-  const addTxn = (t: Txn) => {
+  const addTxn = (raw: Txn) => {
+    // Gõ không dấu mà trước đây đã ghi cụm đó có dấu thì lưu bản có dấu.
+    const t = { ...raw, note: unify(raw.note, buildPhrases(txns ?? [])) }
     setTxns((cur) => [...(cur ?? []), t])
     void putTxn(t)
   }
@@ -210,6 +213,18 @@ export default function App() {
     for (const id of from) {
       if (!id.startsWith('u-')) continue
       if (!txns.some((x) => x.categoryId === id && !x.deleted && !moved.has(x.id))) removeCategory(id)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [txns])
+
+  // Khoản cũ ghi không dấu: khi đã có đúng một cách viết có dấu của cả cụm thì sửa theo, để một cụm chỉ có một cách viết.
+  useEffect(() => {
+    if (!txns) return
+    const phrases = buildPhrases(txns)
+    for (const t of txns) {
+      if (t.summary || t.deleted || !t.note || hasMarks(t.note)) continue
+      const note = unify(t.note, phrases)
+      if (note !== t.note) updateTxn({ ...t, note, updatedAt: Date.now() })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [txns])
