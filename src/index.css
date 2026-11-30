@@ -471,3 +471,15 @@ html { touch-action: manipulation; }
 .picker-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font-size: 16px; padding: 9px 0; outline: none; }
 .picker .txn-list { flex: 1; min-height: 0; overflow-y: scroll; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 .picker .txn-list li.pick { cursor: pointer; }
+
+/* Dòng trên cùng của bảng chọn mục: nửa tìm, nửa thêm */
+.picker-row { display: flex; gap: 8px; align-items: stretch; }
+.picker-row > .picker-search, .picker-row > .picker-add { flex: 1 1 0; min-width: 0; }
+.picker-search input { width: 100%; }
+.picker-add { border: 1px solid var(--accent); border-radius: 10px; background: var(--card); color: var(--accent); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.picker-form { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
+.picker-form-title { font-weight: 700; }
+.picker-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.picker-form input, .picker-form select { font-size: 16px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+.picker-dup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--chi); font-size: 14px; }
+.picker-form .chip:disabled { opacity: .45; }

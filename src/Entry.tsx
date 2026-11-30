@@ -644,6 +644,11 @@ export function Entry({
             setQErr('Chưa ghi gì. Bấm Ghi lại khi bạn muốn chọn mục.')
           }}
           onPick={answer}
+          kind={ask.kind}
+          onCreate={(c) => {
+            onAddCategory(c)
+            answer(c)
+          }}
         />
       )}
 
@@ -656,6 +661,11 @@ export function Entry({
           onClose={() => setPicking(null)}
           closeOnBackdrop
           onPick={pickFromSheet}
+          kind={sheetKind}
+          onCreate={(c) => {
+            onAddCategory(c)
+            pickFromSheet(c)
+          }}
         />
       )}
     </div>
