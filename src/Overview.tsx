@@ -1,16 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { Category, Txn } from './types'
-import {
-  buildTree,
-  expandIds,
-  kindTotal,
-  sumByLeafMonth,
-  sumIds,
-  vnd,
-} from './lib/aggregate'
-import { pathOf } from './lib/entry'
-import { computeGap, GAPS, PIE_CHI, PIE_THU, type PieSlice } from './lib/overview'
-import { TxnSheet, type Picked } from './TxnSheet'
+import { buildTree, kindTotal, sumByLeafMonth, vnd } from './lib/aggregate'
+import { computeGap, GAPS } from './lib/overview'
+import { CategoryChart } from './CategoryChart'
 import { Debts } from './Debts'
 import { balanceOn, interestTo } from './lib/overdraft'
 import { planStatuses } from './lib/plan'
@@ -49,6 +41,7 @@ export function Overview({
   onRemoveCategory,
 }: Props) {
   const leaf = useMemo(() => sumByLeafMonth(txns), [txns])
+  const realLeaf = useMemo(() => sumByLeafMonth(realTxns), [realTxns])
   // Chỉ dùng cho phần so sánh: thêm điện giặt là, không tính vào tổng Chi.
   const gapLeaf = useMemo(() => {
     const m = new Map(leaf)
@@ -154,25 +147,12 @@ export function Overview({
         </div>
       </div>
 
-      <PieCard
-        title="Thu theo nguồn"
-        kind="thu"
-        slices={PIE_THU}
-        kindSum={thu}
-        period={period}
-        leaf={leaf}
+      <CategoryChart
         categories={categories}
         txns={txns}
-      />
-      <PieCard
-        title="Chi theo hạng mục"
-        kind="chi"
-        slices={PIE_CHI}
-        kindSum={chi}
         period={period}
         leaf={leaf}
-        categories={categories}
-        txns={txns}
+        dueExtra={chi - period.reduce((s, m) => s + kindTotal(chiTree, m, realLeaf), 0)}
       />
 
       <h2 className="sec">So sánh thu và chi</h2>
@@ -233,181 +213,5 @@ function GapBar({
         <div className="gb-fill" style={{ width: `${Math.max(pct, amount > 0 ? 1 : 0)}%`, background: color }} />
       </div>
     </div>
-  )
-}
-
-interface Row {
-  id: string
-  label: string
-  amount: number
-}
-
-function PieCard({
-  title,
-  kind,
-  slices,
-  kindSum,
-  period,
-  leaf,
-  categories,
-  txns,
-}: {
-  title: string
-  kind: 'thu' | 'chi'
-  slices: PieSlice[]
-  kindSum: number
-  period: string[]
-  leaf: Map<string, number>
-  categories: Category[]
-  txns: Txn[]
-}) {
-  const [detail, setDetail] = useState<{ title: string; rows: Row[] } | null>(null)
-  const [picked, setPicked] = useState<Picked | null>(null)
-
-  // Id thuộc từng lát (đã gồm mục con). Lát "Khác" là mọi mục của loại này chưa nằm trong lát nào.
-  const idsOf = useMemo(() => {
-    const explicit = new Set<string>()
-    const map = new Map<string, string[]>()
-    for (const s of slices) {
-      if (s.rest) continue
-      const ids = expandIds(s.ids, categories)
-      ids.forEach((i) => explicit.add(i))
-      map.set(s.key, ids)
-    }
-    for (const s of slices) {
-      if (s.rest) {
-        map.set(
-          s.key,
-          categories.filter((c) => c.kind === kind && !explicit.has(c.id)).map((c) => c.id),
-        )
-      }
-    }
-    return map
-  }, [slices, categories, kind])
-
-  const data = slices.map((s) => ({
-    ...s,
-    value: sumIds(idsOf.get(s.key) ?? [], period, leaf),
-  }))
-  const total = kindSum
-  const drawn = data.filter((d) => d.value > 0).sort((a, b) => b.value - a.value)
-  const pctOf = (v: number) => (total > 0 ? (v / total) * 100 : 0)
-  const fmtPct = (v: number) => {
-    const p = pctOf(v)
-    return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`
-  }
-
-  const openDetail = (key: string, label: string) => {
-    const ids = idsOf.get(key) ?? []
-    const rows: Row[] = ids
-      .map((id) => {
-        const c = categories.find((x) => x.id === id)
-        return { id, label: c ? pathOf(c, categories) : id, amount: sumIds([id], period, leaf) }
-      })
-      .filter((r) => r.amount !== 0)
-      .sort((a, b) => b.amount - a.amount)
-    setDetail({ title: label, rows })
-  }
-
-  const paths = drawn.map((d, i) => {
-    const before = drawn.slice(0, i).reduce((s, x) => s + x.value, 0)
-    const a0 = -Math.PI / 2 + (before / total) * Math.PI * 2
-    const a1 = a0 + (d.value / total) * Math.PI * 2
-    return { d, a0, a1 }
-  })
-
-  const R = 56
-  const cx = 60
-  const cy = 60
-  const arc = (a0: number, a1: number) => {
-    const x0 = cx + R * Math.cos(a0)
-    const y0 = cy + R * Math.sin(a0)
-    const x1 = cx + R * Math.cos(a1)
-    const y1 = cy + R * Math.sin(a1)
-    const large = a1 - a0 > Math.PI ? 1 : 0
-    return `M${cx},${cy} L${x0.toFixed(3)},${y0.toFixed(3)} A${R},${R} 0 ${large} 1 ${x1.toFixed(3)},${y1.toFixed(3)} Z`
-  }
-
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2>{title}</h2>
-        <span className="muted">{vnd(total)} ₫</span>
-      </div>
-      {total === 0 ? (
-        <p className="muted empty">Chưa có giao dịch trong kỳ này.</p>
-      ) : (
-        <div className="pie-wrap">
-          <svg viewBox="0 0 120 120" className="pie" role="img" aria-label={title}>
-            {paths.length === 1 ? (
-              <circle
-                cx={cx}
-                cy={cy}
-                r={R}
-                fill={paths[0].d.color}
-                onClick={() => openDetail(paths[0].d.key, paths[0].d.label)}
-              />
-            ) : (
-              paths.map(({ d, a0, a1 }) => (
-                <path
-                  key={d.key}
-                  d={arc(a0, a1)}
-                  fill={d.color}
-                  stroke="var(--card)"
-                  strokeWidth="1.5"
-                  onClick={() => openDetail(d.key, d.label)}
-                >
-                  <title>{`${d.label}: ${vnd(d.value)} ₫ (${fmtPct(d.value)})`}</title>
-                </path>
-              ))
-            )}
-          </svg>
-          <ul className="legend">
-            {drawn.map((d) => (
-              <li key={d.key} className="tap" onClick={() => openDetail(d.key, d.label)}>
-                <span className="sw" style={{ background: d.color }} />
-                <span className="lg-name">{d.label}</span>
-                <span className="lg-pct">{fmtPct(d.value)}</span>
-                <span className="lg-amt">{vnd(d.value)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {detail && (
-        <div className="backdrop" onClick={() => setDetail(null)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-head">
-              <div>
-                <div className="sheet-title">{detail.title}</div>
-                <div className="sheet-sub">
-                  {detail.rows.length} mục · {vnd(detail.rows.reduce((s, r) => s + r.amount, 0))} ₫
-                </div>
-              </div>
-              <button className="close" onClick={() => setDetail(null)} aria-label="Đóng">
-                ✕
-              </button>
-            </div>
-            <ul className="txn-list">
-              {detail.rows.map((r) => (
-                <li
-                  key={r.id}
-                  className="pick"
-                  onClick={() => setPicked({ title: r.label, months: period, ids: [r.id] })}
-                >
-                  <div className="t-main">{r.label}</div>
-                  <div className="t-amt">{vnd(r.amount)}</div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {picked && (
-        <TxnSheet picked={picked} txns={txns} categories={categories} onClose={() => setPicked(null)} />
-      )}
-    </section>
   )
 }

@@ -3,61 +3,6 @@ import { expandIds, hasTxn, sumIds } from './aggregate'
 import { SEGMENTS } from './business'
 import { LAUNDRY_ELEC_ID } from './meter'
 
-export interface PieSlice {
-  key: string
-  label: string
-  /** Id danh mục hoặc nhóm (tự gồm cả con). */
-  ids: string[]
-  color: string
-  /** Lát "còn lại": mọi khoản chưa thuộc lát nào khác. */
-  rest?: boolean
-}
-
-// Màu theo bảng Cove, gán cố định theo từng mục (không đổi theo thứ hạng).
-const C = {
-  blue: '#2a78d6',
-  orange: '#eb6834',
-  aqua: '#1baf7a',
-  yellow: '#eda100',
-  magenta: '#e87ba4',
-  green: '#008300',
-  violet: '#6250d6',
-  red: '#e34948',
-  // Các màu thêm cho Bảo hiểm, Ăn ngoài và Di chuyển (bảng Cove chỉ có 8 màu). Mỗi lát đều ghi % và số tiền nên không chỉ phân biệt bằng màu.
-  teal: '#0e7490',
-  brown: '#a0673a',
-  slate: '#4f6d8a',
-  gray: '#898781',
-}
-
-export const PIE_THU: PieSlice[] = [
-  { key: 'luong', label: 'Tiền lương', ids: ['thu-luong'], color: C.blue },
-  { key: 'phong', label: 'Tiền cho thuê phòng', ids: ['thu-phong'], color: C.orange },
-  { key: 'giatla', label: 'Doanh thu giặt là', ids: ['g-thu-giatla'], color: C.violet },
-  { key: 'dropship', label: 'Doanh thu dropship', ids: ['g-thu-dropship'], color: C.teal },
-  { key: 'dv', label: 'Phí dịch vụ của khách', ids: ['thu-dv'], color: C.yellow },
-  { key: 'thukhac', label: 'Thu khác', ids: ['g-thu-khac', 'thu-phatsinh'], color: C.gray },
-]
-
-export const PIE_CHI: PieSlice[] = [
-  { key: 'gopnha', label: 'Trả góp nhà', ids: ['chi-gopnha'], color: C.blue },
-  { key: 'angd', label: 'Chi tiêu bố mẹ', ids: ['chi-angd'], color: C.orange },
-  { key: 'ancon', label: 'Chi tiêu vợ con', ids: ['g-chi-vocon'], color: C.aqua },
-  { key: 'banthan', label: 'Chi tiêu bản thân', ids: ['g-chi-dichuyen'], color: C.slate },
-  { key: 'dien', label: 'Điện', ids: ['chi-dien'], color: C.yellow },
-  { key: 'nuoc', label: 'Nước', ids: ['chi-nuoc'], color: C.magenta },
-  { key: 'dautu', label: 'Đầu tư dropship', ids: ['g-chi-dropship'], color: C.violet },
-  {
-    key: 'no',
-    label: 'Trả góp và thẻ',
-    ids: ['chi-gopbd', 'chi-thedao', 'chi-tranno'],
-    color: C.red,
-  },
-  { key: 'baohiem', label: 'Bảo hiểm', ids: ['chi-baohiem'], color: C.teal },
-  // Mọi thứ còn lại (mua sắm, sức khỏe, con cái...). Chạm vào để xem tách ra.
-  { key: 'khac', label: 'Khác', ids: [], color: C.gray, rest: true },
-]
-
 export interface Gap {
   key: string
   title: string
