@@ -51,7 +51,7 @@ export function CategorySheet({
   const [groupName, setGroupName] = useState('')
   const [addKind, setAddKind] = useState<Kind>(kind)
 
-  // Chỉ cho đặt vào nhóm đang có mục con. Không có "Chưa phân loại" và "Thu khác": mục tự tạo ở đó bị coi là chưa phân loại.
+  // Chỉ cho đặt vào nhóm đang có mục con. Không có "Chưa phân loại": mục tự tạo ở đó bị coi là chưa phân loại.
   const groups = categories.filter(
     (c) =>
       c.kind === addKind &&

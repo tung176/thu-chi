@@ -404,9 +404,19 @@ function colLetter_(n) {
 
 // Trang đầu tiên: bảng cộng theo tháng giống file Excel cũ. Chỉ hiện dòng có số; mỗi ô là công thức đọc từ GiaoDich.
 // Tên dòng ở BangThang: tiền ăn cho bố mẹ và cho vợ con tách riêng khỏi "Ăn uống".
+// Khoản ghi trước đây mang tên nhóm cũ; bảng tính và email cộng theo tên nhóm mới.
 // "Tiền kinh doanh" ghi trước đây chính là doanh thu giặt là.
+var GROUP_NOW = {
+  'Tiền kinh doanh': 'Doanh thu giặt là',
+  'Lộc ngoài': 'Thu khác',
+  'Ăn uống': 'Chi tiêu vợ con',
+  'Di chuyển': 'Chi tiêu bản thân',
+  'Chi tiêu hàng ngày': 'Chi tiêu bản thân',
+  'Học tập': 'Đầu tư dropship',
+  'Dropship': 'Đầu tư dropship'
+};
 function renamed_(group) {
-  return group === 'Tiền kinh doanh' ? 'Doanh thu giặt là' : group;
+  return GROUP_NOW.hasOwnProperty(group) ? GROUP_NOW[group] : group;
 }
 
 function grp_(group, item) {
@@ -419,7 +429,7 @@ function grp_(group, item) {
 var SEGMENTS = [
   ['Cho thuê nhà', 'Tiền phòng', 'Cho thuê nhà'],
   ['Giặt là', 'Doanh thu giặt là', 'Giặt là'],
-  ['Dropship', 'Doanh thu dropship', 'Dropship']
+  ['Dropship', 'Doanh thu dropship', 'Đầu tư dropship']
 ];
 // Điện nước cả tòa nhà. Internet và truyền hình không tính vì khách được dùng miễn phí.
 var UTIL_LABELS = ['Phí dịch vụ thu của khách', 'Chi tiền điện', 'Chi tiền điện 3 pha', 'Chi tiền nước'];

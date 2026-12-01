@@ -42,22 +42,24 @@ export const CATEGORIES: Category[] = [
   // Hiển thị suy ra từ khoản thấu chi (không chọn khi nhập, không lưu thành giao dịch).
   thu('thu-vay-thauchi', 'Vay thấu chi', null, { archived: true }),
 
-  thu('thu-phatsinh', 'Thu khác', null, { container: true }),
-  thu('thu-lai', 'Lãi, hoàn tiền', 'thu-phatsinh'),
-  thu('thu-bando', 'Bán đồ cũ', 'thu-phatsinh'),
-  thu('thu-duocbieu', 'Được biếu, được mừng', 'thu-phatsinh'),
+  thu('g-thu-khac', 'Thu khác', null, { container: true }),
+  thu('thu-lai', 'Lãi, hoàn tiền', 'g-thu-khac'),
+  thu('thu-bando', 'Bán đồ cũ', 'g-thu-khac'),
+  thu('thu-duocbieu', 'Được biếu, được mừng', 'g-thu-khac'),
+
+  // Chỗ tạm cho mục chưa biết xếp vào đâu (tương tự "Chưa phân loại" bên Chi).
+  thu('thu-phatsinh', 'Chưa phân loại', null, { container: true }),
 
   // ===== CHI =====
   // 0. Chi tiêu cho bố mẹ và cho vợ con: hai mục lớn riêng (khớp BangThang trên Google Sheet)
   chi('chi-angd', 'Chi tiêu bố mẹ', null), // ✱ tiền ăn gia đình
-  chi('chi-ancon', 'Chi tiêu vợ con', null), // ✱ tiền ăn cho con
-
-  // 1. Ăn uống (cá nhân)
-  chi('g-chi-anuong', 'Ăn uống', null, { container: true }),
+  // 1. Chi tiêu vợ con, gồm cả các khoản ăn uống
+  chi('g-chi-vocon', 'Chi tiêu vợ con', null, { container: true }),
+  chi('chi-ancon', 'Chi tiêu vợ con (chung)', 'g-chi-vocon'), // ✱ tiền ăn cho con
+  chi('chi-dicho', 'Đi chợ, siêu thị (cá nhân)', 'g-chi-vocon'),
+  chi('chi-cafe', 'Cà phê, trà sữa', 'g-chi-vocon'),
+  chi('chi-anngoai', 'Ăn ngoài, giao đồ ăn', 'g-chi-vocon'),
   chi('chi-tra-thauchi', 'Trả gốc thấu chi', null, { archived: true }),
-  chi('chi-dicho', 'Đi chợ, siêu thị (cá nhân)', 'g-chi-anuong'),
-  chi('chi-cafe', 'Cà phê, trà sữa', 'g-chi-anuong'),
-  chi('chi-anngoai', 'Ăn ngoài, giao đồ ăn', 'g-chi-anuong'),
 
   // 2. Nhà ở
   chi('g-chi-nhao', 'Nhà ở', null, { container: true }),
@@ -77,8 +79,9 @@ export const CATEGORIES: Category[] = [
   chi('chi-dienthoai', 'Cước điện thoại', 'g-chi-tienich'),
   chi('chi-gas', 'Gas, rác', 'g-chi-tienich'),
 
-  // 4. Di chuyển
-  chi('g-chi-dichuyen', 'Di chuyển', null, { container: true }),
+  // 4. Chi tiêu bản thân: chi tiêu hàng ngày và đi lại
+  chi('g-chi-dichuyen', 'Chi tiêu bản thân', null, { container: true }),
+  chi('chi-hangngay', 'Chi tiêu hàng ngày', 'g-chi-dichuyen'),
   chi('chi-xang', 'Xăng xe', 'g-chi-dichuyen'),
   chi('chi-guixe', 'Gửi xe, cầu đường', 'g-chi-dichuyen'),
   chi('chi-taxi', 'Taxi, Grab', 'g-chi-dichuyen'),
@@ -107,12 +110,6 @@ export const CATEGORIES: Category[] = [
   // 8. Bảo hiểm (một mục, đứng riêng)
   chi('chi-baohiem', 'Tiền bảo hiểm', null), // ✱
 
-  // 9. Học tập
-  chi('g-chi-hoctap', 'Học tập', null, { container: true }),
-  chi('chi-hoctap', 'Tiền học tập', 'g-chi-hoctap'), // ✱
-  chi('chi-sach', 'Sách, tài liệu', 'g-chi-hoctap'),
-  chi('chi-phanmem', 'Phần mềm, ứng dụng', 'g-chi-hoctap'),
-
   // 10. Giải trí, du lịch
   chi('g-chi-giaitri', 'Giải trí, du lịch', null, { container: true }),
   chi('chi-dulich', 'Tiền đi du lịch', 'g-chi-giaitri'), // ✱
@@ -136,8 +133,12 @@ export const CATEGORIES: Category[] = [
   chi('chi-nuoc-giatla', 'Nguyên vật liệu giặt là', 'g-chi-giatla'),
   chi('chi-cp-giatla', 'Chi phí giặt là', 'g-chi-giatla'),
 
-  chi('g-chi-dropship', 'Dropship', null, { container: true }),
+  chi('g-chi-dropship', 'Đầu tư dropship', null, { container: true }),
   chi('chi-dautu', 'Đầu tư dropship', 'g-chi-dropship'), // ✱
+  // Học tập là để làm dropship nên tính vào đầu tư dropship.
+  chi('chi-hoctap', 'Tiền học tập', 'g-chi-dropship'), // ✱
+  chi('chi-sach', 'Sách, tài liệu', 'g-chi-dropship'),
+  chi('chi-phanmem', 'Phần mềm, ứng dụng', 'g-chi-dropship'),
 
   // Biếu xén, quan hệ với cơ quan chức năng: đứng riêng, không thuộc mảng nào
   chi('chi-tiepkhach', 'Tiền tiếp chính quyền', null), // ✱
@@ -156,12 +157,31 @@ export const CATEGORIES: Category[] = [
   chi('chi-tranno', 'Trả nợ', 'g-chi-taichinh'),
   chi('chi-phinh', 'Phí ngân hàng, lãi', 'g-chi-taichinh'),
 
-  // 13b. Chi tiêu hàng ngày (một mục, đứng riêng): mua sắm online, nạp tiền lặt vặt, đồ dùng nhỏ
-  chi('chi-hangngay', 'Chi tiêu hàng ngày', null),
-
   // 14. Chưa phân loại: chỗ tạm cho mục app tự tạo mà chưa biết xếp vào nhóm nào
   chi('chi-phatsinh', 'Chưa phân loại', null, { container: true }),
 ]
+
+/** Nhóm đã gộp: mục tự tạo từng nằm trong đó chuyển sang nhóm mới. */
+const MERGED_GROUPS: Record<string, string> = { 'g-chi-anuong': 'g-chi-vocon', 'g-chi-hoctap': 'g-chi-dropship' }
+
+/**
+ * Danh mục đang dùng: danh mục của bản app (nhóm, tên, cách xếp luôn lấy theo code)
+ * cộng danh mục tự tạo lưu trong máy, đã đưa về đúng nhóm sau khi gộp.
+ */
+export function mergeCategories(stored: Category[]): Category[] {
+  const seeded = new Set(CATEGORIES.map((c) => c.id))
+  const own = stored
+    .filter((c) => !seeded.has(c.id) && !(c.id in MERGED_GROUPS))
+    .map((c) => {
+      // Nhóm "Lộc ngoài" tự tạo được gộp vào Thu khác.
+      if (c.kind === 'thu' && !c.parentId && c.name.trim().toLowerCase() === 'lộc ngoài') {
+        return { ...c, parentId: 'g-thu-khac' }
+      }
+      const moved = c.parentId ? MERGED_GROUPS[c.parentId] : undefined
+      return moved ? { ...c, parentId: moved } : c
+    })
+  return [...CATEGORIES, ...own]
+}
 
 /** Nhóm chứa mục mới tự tạo khi chưa biết xếp vào đâu. */
 export const PHATSINH: Record<Kind, string> = {

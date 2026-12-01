@@ -6,7 +6,7 @@ import { Overview } from './Overview'
 import { Settings } from './Settings'
 import { ServiceFee } from './ServiceFee'
 import { loadMeter, putMeter, type MeterRecord } from './lib/meter'
-import { CATEGORIES } from './data/categories'
+import { CATEGORIES, mergeCategories } from './data/categories'
 import { delCategory, loadCategories, loadTxns, putMany, putTxn, replaceSummary } from './lib/db'
 import {
   autoSyncOn,
@@ -30,15 +30,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const NOW = new Date()
 const thisMonth = `${NOW.getFullYear()}-${pad(NOW.getMonth() + 1)}`
 const todayStr = `${thisMonth}-${pad(NOW.getDate())}`
-
-/**
- * Danh mục của bản app (nhóm, tên, cách xếp) luôn lấy theo code để cập nhật được khi app đổi;
- * danh mục bạn tự tạo (u-...) giữ nguyên từ bộ nhớ trong máy.
- */
-function mergeCategories(stored: Category[]): Category[] {
-  const seeded = new Set(CATEGORIES.map((c) => c.id))
-  return [...CATEGORIES, ...stored.filter((c) => !seeded.has(c.id))]
-}
 
 /** Mọi tháng từ tháng đầu có dữ liệu đến tháng hiện tại của lịch. */
 function monthRange(first: string, last: string): string[] {

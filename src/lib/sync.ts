@@ -1,7 +1,7 @@
 // Sao lưu lên Google Sheets qua "hộp thư" Apps Script của bạn (xem apps-script/Code.gs).
 // App không đăng nhập Google; chỉ biết một địa chỉ và một mã bí mật do bạn đặt, lưu trong máy này.
 import type { Category, Txn } from '../types'
-import { CATEGORIES } from '../data/categories'
+import { mergeCategories } from '../data/categories'
 import { needsClassify } from './business'
 import { importBackup, type ImportResult } from './backup'
 import { loadCategories, loadTxns } from './db'
@@ -80,9 +80,7 @@ const setState = (s: State) => write(K_STATE, JSON.stringify(s))
 
 /** Danh mục của bản app cộng danh mục bạn tự tạo (cùng cách hợp nhất như màn chính). */
 async function allCategories(): Promise<Category[]> {
-  const stored = await loadCategories()
-  const seeded = new Set(CATEGORIES.map((c) => c.id))
-  return [...CATEGORIES, ...stored.filter((c) => !seeded.has(c.id))]
+  return mergeCategories(await loadCategories())
 }
 
 interface Reply {

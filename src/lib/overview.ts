@@ -36,19 +36,17 @@ export const PIE_THU: PieSlice[] = [
   { key: 'giatla', label: 'Doanh thu giặt là', ids: ['g-thu-giatla'], color: C.violet },
   { key: 'dropship', label: 'Doanh thu dropship', ids: ['g-thu-dropship'], color: C.teal },
   { key: 'dv', label: 'Phí dịch vụ của khách', ids: ['thu-dv'], color: C.yellow },
-  { key: 'thukhac', label: 'Thu khác (phát sinh)', ids: ['thu-phatsinh'], color: C.gray },
+  { key: 'thukhac', label: 'Thu khác', ids: ['g-thu-khac', 'thu-phatsinh'], color: C.gray },
 ]
 
 export const PIE_CHI: PieSlice[] = [
   { key: 'gopnha', label: 'Trả góp nhà', ids: ['chi-gopnha'], color: C.blue },
   { key: 'angd', label: 'Chi tiêu bố mẹ', ids: ['chi-angd'], color: C.orange },
-  { key: 'ancon', label: 'Chi tiêu vợ con', ids: ['chi-ancon'], color: C.aqua },
-  { key: 'anngoai', label: 'Ăn ngoài, cà phê', ids: ['chi-anngoai', 'chi-cafe'], color: C.brown },
-  { key: 'dichuyen', label: 'Di chuyển', ids: ['g-chi-dichuyen'], color: C.slate },
+  { key: 'ancon', label: 'Chi tiêu vợ con', ids: ['g-chi-vocon'], color: C.aqua },
+  { key: 'banthan', label: 'Chi tiêu bản thân', ids: ['g-chi-dichuyen'], color: C.slate },
   { key: 'dien', label: 'Điện', ids: ['chi-dien'], color: C.yellow },
   { key: 'nuoc', label: 'Nước', ids: ['chi-nuoc'], color: C.magenta },
-  { key: 'hoctap', label: 'Học tập', ids: ['g-chi-hoctap'], color: C.green },
-  { key: 'dautu', label: 'Đầu tư dropship', ids: ['chi-dautu'], color: C.violet },
+  { key: 'dautu', label: 'Đầu tư dropship', ids: ['g-chi-dropship'], color: C.violet },
   {
     key: 'no',
     label: 'Trả góp và thẻ',
