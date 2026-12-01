@@ -6,6 +6,7 @@ import { Overview } from './Overview'
 import { Settings } from './Settings'
 import { ServiceFee } from './ServiceFee'
 import { TabIcon } from './TabIcon'
+import { SECTION_TITLES, type SettingsSection } from './lib/settings'
 import { loadMeter, putMeter, type MeterRecord } from './lib/meter'
 import { CATEGORIES, mergeCategories } from './data/categories'
 import { delCategory, loadCategories, loadTxns, putMany, putTxn, replaceSummary } from './lib/db'
@@ -52,6 +53,11 @@ function monthRange(first: string, last: string): string[] {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('entry')
+  const [section, setSection] = useState<SettingsSection | null>(null)
+  const openSettings = (s: SettingsSection | null) => {
+    setSection(s)
+    setTab('settings')
+  }
   const [categories, setCategories] = useState<Category[]>(CATEGORIES)
   const [txns, setTxns] = useState<Txn[] | null>(null)
   const [started, setStarted] = useState(false)
@@ -337,7 +343,9 @@ export default function App() {
           ? 'Tổng quan'
           : tab === 'table'
             ? 'Bảng tháng'
-            : 'Cài đặt'
+            : section
+              ? SECTION_TITLES[section]
+              : 'Cài đặt'
 
   return (
     <div className="app">
@@ -348,9 +356,14 @@ export default function App() {
         </div>
       )}
       <header className="topbar">
+        {tab === 'settings' && section && (
+          <button className="nav back" onClick={() => setSection(null)} aria-label="Quay lại">
+            ‹
+          </button>
+        )}
         <h1>{title}</h1>
         {syncLabel && (
-          <button className={`sync-pill ${sync.phase}`} onClick={() => setTab('settings')} title={sync.msg}>
+          <button className={`sync-pill ${sync.phase}`} onClick={() => openSettings('sheets')} title={sync.msg}>
             {syncLabel}
           </button>
         )}
@@ -385,7 +398,7 @@ export default function App() {
             today={todayStr}
             onSave={saveMeter}
             onAdd={addTxn}
-            onOpenSettings={() => setTab('settings')}
+            onOpenSettings={() => openSettings('fee')}
           />
         )}
         {tab === 'overview' && (
@@ -411,6 +424,8 @@ export default function App() {
         )}
         {tab === 'settings' && (
           <Settings
+            section={section}
+            onOpen={setSection}
             onImported={reload}
             sync={sync}
             onSyncNow={(force) => runSync(force)}
@@ -439,7 +454,7 @@ export default function App() {
           <TabIcon name="table" />
           Bảng tháng
         </button>
-        <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>
+        <button className={tab === 'settings' ? 'on' : ''} onClick={() => openSettings(null)}>
           <TabIcon name="settings" />
           Cài đặt
         </button>

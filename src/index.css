@@ -635,3 +635,22 @@ html { touch-action: manipulation; }
 @media (max-width: 345px) { .tabbar button { white-space: normal; line-height: 1.15; padding-left: 2px; padding-right: 2px; justify-content: flex-start; } }
 .settings .card h2 { font-size: 16px; margin: 0 0 8px; }
 .settings .card-head h2 { margin: 0; }
+
+/* Cài đặt dạng danh sách chia nhóm */
+.set-head { margin: 16px 8px 8px; font-size: 12px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; color: var(--muted); }
+.settings .set-head { margin: 16px 8px 8px; font-size: 12px; }
+.set-menu section:first-child .set-head { margin-top: 4px; }
+.set-list { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: var(--r-card); overflow: hidden; }
+.set-list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0 14px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.set-list button:active { background: var(--group-bg); }
+.set-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.set-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 15px 0; border-top: 1px solid var(--line); }
+.set-list li:first-child .set-row { border-top: 0; }
+.set-name { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-value { flex: none; font-size: 13px; color: var(--muted); }
+.set-value.chi { color: var(--chi); }
+.set-go { flex: none; font-size: 19px; color: var(--muted); }
+.set-check { flex: none; color: var(--accent); font-weight: 700; }
+.nav.back { flex: none; }
+/* Màn con đã có tên ở đầu trang nên không lặp lại tiêu đề trong khung */
+.settings.set-fee .card > h2, .settings.set-privacy .card > h2 { display: none; }

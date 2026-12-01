@@ -1,33 +1,33 @@
 import { useState } from 'react'
-import { getTheme, setTheme, type Theme } from './lib/theme'
+import { getTheme, setTheme, THEME_LABELS, type Theme } from './lib/theme'
 
-const OPTIONS: [Theme, string][] = [
-  ['light', 'Sáng'],
-  ['dark', 'Tối'],
-  ['auto', 'Theo máy'],
-]
+const OPTIONS: Theme[] = ['light', 'dark', 'auto']
 
 export function ThemeCard() {
   const [theme, setState] = useState<Theme>(getTheme)
   return (
-    <section className="card">
-      <h2 className="theme-title">Giao diện</h2>
-      <div className="seg theme-seg" role="tablist" aria-label="Giao diện">
-        {OPTIONS.map(([value, label]) => (
+    <ul className="set-list theme-list" role="radiogroup" aria-label="Giao diện">
+      {OPTIONS.map((value) => (
+        <li key={value}>
           <button
-            key={value}
-            role="tab"
-            aria-selected={theme === value}
-            className={theme === value ? 'on' : ''}
+            role="radio"
+            aria-checked={theme === value}
             onClick={() => {
               setTheme(value)
               setState(value)
             }}
           >
-            {label}
+            <span className="set-row">
+              <span className="set-name">{THEME_LABELS[value]}</span>
+              {theme === value && (
+                <span className="set-check" aria-hidden="true">
+                  ✓
+                </span>
+              )}
+            </span>
           </button>
-        ))}
-      </div>
-    </section>
+        </li>
+      ))}
+    </ul>
   )
 }

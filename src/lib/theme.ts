@@ -1,6 +1,8 @@
 // Chọn giao diện Sáng, Tối hoặc theo máy. Mặc định là Sáng. Đoạn chạy sớm trong index.html dùng cùng khóa này.
 export type Theme = 'light' | 'dark' | 'auto'
 
+export const THEME_LABELS: Record<Theme, string> = { light: 'Sáng', dark: 'Tối', auto: 'Theo máy' }
+
 const KEY = 'thu-chi-theme'
 
 export function getTheme(): Theme {

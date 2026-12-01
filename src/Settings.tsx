@@ -16,6 +16,8 @@ import type { SyncStatus } from './lib/sync'
 import { SyncCard } from './SyncCard'
 import { FeeSettings } from './FeeSettings'
 import { ThemeCard } from './ThemeCard'
+import { SettingsMenu } from './SettingsMenu'
+import type { SettingsSection } from './lib/settings'
 
 const mask = (k: string) => (k ? `••••••••${k.slice(-4)}` : 'Chưa có key')
 
@@ -24,9 +26,12 @@ interface Props {
   sync: SyncStatus
   onSyncNow: (force: boolean) => Promise<void>
   onSyncConfigChanged: () => void
+  /** Màn con đang mở; null = danh sách mục. */
+  section: SettingsSection | null
+  onOpen: (s: SettingsSection) => void
 }
 
-export function Settings({ onImported, sync, onSyncNow, onSyncConfigChanged }: Props) {
+export function Settings({ onImported, sync, onSyncNow, onSyncConfigChanged, section, onOpen }: Props) {
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -113,11 +118,15 @@ export function Settings({ onImported, sync, onSyncNow, onSyncConfigChanged }: P
   }
 
   return (
-    <div className="page settings">
-      <ThemeCard />
+    <div className={`page settings ${section ? `set-${section}` : 'set-menu'}`}>
+      {!section && <SettingsMenu sync={sync} onOpen={onOpen} />}
 
-      <FeeSettings />
+      {section === 'theme' && <ThemeCard />}
 
+      {section === 'fee' && <FeeSettings />}
+
+      {section === 'ai' && (
+        <>
       <section className="card">
         <div className="card-head">
           <h2>AI xếp danh mục</h2>
@@ -203,9 +212,14 @@ export function Settings({ onImported, sync, onSyncNow, onSyncConfigChanged }: P
         </div>
         <p className="muted small">Số này đếm trên máy này từ lần đặt lại gần nhất, dùng để ước lượng chi phí.</p>
       </section>
+        </>
+      )}
 
-      <SyncCard sync={sync} onSyncNow={onSyncNow} onSyncConfigChanged={onSyncConfigChanged} onImported={onImported} />
+      {section === 'sheets' && (
+        <SyncCard sync={sync} onSyncNow={onSyncNow} onSyncConfigChanged={onSyncConfigChanged} onImported={onImported} />
+      )}
 
+      {section === 'file' && (
       <section className="card">
         <h2>Sao lưu thủ công</h2>
         <p className="muted small">
@@ -245,7 +259,9 @@ export function Settings({ onImported, sync, onSyncNow, onSyncConfigChanged }: P
         </details>
         {backupMsg && <div className={backupMsg.ok ? 'msg ok' : 'msg bad'}>{backupMsg.text}</div>}
       </section>
+      )}
 
+      {section === 'privacy' && (
       <section className="card">
         <h2>Quyền riêng tư</h2>
         <p className="muted small">
@@ -253,6 +269,7 @@ export function Settings({ onImported, sync, onSyncNow, onSyncConfigChanged }: P
           gửi lịch sử, tổng thu chi hay số dư. Key chỉ nằm trong trình duyệt của điện thoại này, không đưa lên GitHub.
         </p>
       </section>
+      )}
     </div>
   )
 }
