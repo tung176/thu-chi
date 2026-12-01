@@ -18,9 +18,6 @@ export const UTILITY = {
   ],
 }
 
-/** Từ tháng này doanh thu kinh doanh được nhập riêng từng mảng. */
-const SPLIT_FROM = '2026-11'
-
 const UNNAMED = ['chi-phatsinh', 'thu-phatsinh']
 
 /** Danh mục "tiền không tên": nhóm Chưa phân loại, hoặc mục app từng tự tạo nằm trong đó. */
@@ -40,7 +37,6 @@ export function isUnnamed(cat: Category | undefined, cats: Category[]): boolean 
 export function needsClassify(t: Txn, cats: Category[]): boolean {
   if (t.deleted) return false
   if (t.categoryId === 'chi-kd-khac') return true
-  if (t.categoryId === 'thu-kinhdoanh') return t.date.slice(0, 7) >= SPLIT_FROM
   return isUnnamed(
     cats.find((c) => c.id === t.categoryId),
     cats,

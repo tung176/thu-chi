@@ -22,9 +22,10 @@ const thu = (id: string, name: string, parentId: string | null, extra: Partial<C
 export const CATEGORIES: Category[] = [
   // ===== THU =====
   thu('thu-luong', 'Tiền lương', null), // ✱
-  thu('thu-kinhdoanh', 'Kinh doanh (số cũ, chưa tách)', null, { archived: true }), // ✱
   thu('g-thu-giatla', 'Doanh thu giặt là', null, { container: true }),
   thu('thu-giatla', 'Doanh thu giặt là', 'g-thu-giatla'),
+  // "Tiền kinh doanh" của các tháng trước chính là doanh thu giặt là. Giữ mã cũ để không phải sửa khoản đã ghi.
+  thu('thu-kinhdoanh', 'Doanh thu giặt là (số cũ)', 'g-thu-giatla', { archived: true }), // ✱
   thu('g-thu-dropship', 'Doanh thu dropship', null, { container: true }),
   thu('thu-dropship', 'Doanh thu dropship', 'g-thu-dropship'),
 

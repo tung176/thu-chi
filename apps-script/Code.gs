@@ -237,7 +237,6 @@ function upsertMeter_(ss, rows) {
     sh.getRange('L:L').setNumberFormat('@');
     sh.getRange('F:G').setNumberFormat('#,##0');
     sh.getRange('I:K').setNumberFormat('#,##0');
-    sh.getRange('M:M').setNumberFormat('0');
     sh.setColumnWidth(1, 130);
   }
   var last = sh.getLastRow();
@@ -260,7 +259,44 @@ function upsertMeter_(ss, rows) {
     }
   }
   if (appendRows.length) sh.getRange(last + 1, 1, appendRows.length, METER_HEADERS.length).setValues(appendRows);
+  formatMeter_(sh);
   return count;
+}
+
+// Tháng mới nhất ở trên, trong một tháng xếp tầng 1 đến 4. Cột cuối đổi từ số mili giây sang ngày giờ để đọc được.
+function formatMeter_(sh) {
+  var last = sh.getLastRow();
+  if (last < 2) return;
+  var col = METER_HEADERS.length;
+  var range = sh.getRange(2, col, last - 1, 1);
+  var vals = range.getValues();
+  var changed = false;
+  for (var i = 0; i < vals.length; i++) {
+    if (typeof vals[i][0] === 'number' && vals[i][0] > 100000000000) {
+      vals[i][0] = new Date(vals[i][0]);
+      changed = true;
+    }
+  }
+  if (changed) range.setValues(vals);
+  range.setNumberFormat('HH:mm - dd - MM - yyyy');
+  sh.getRange(2, 1, last - 1, col).sort([{ column: 1, ascending: false }, { column: 2, ascending: true }]);
+  sh.setColumnWidth(col, 170);
+}
+
+// Ô "Cập nhật lúc" trở lại số mili giây để app so bản nào mới hơn.
+function millis_(v) {
+  return Object.prototype.toString.call(v) === '[object Date]' ? v.getTime() : Number(v) || 0;
+}
+
+// Chạy tay một lần từ trình soạn: sắp lại trang SoDien và dựng lại Bảng tháng, không cần chờ app sao lưu.
+function sapXepSoDien() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(METER_SHEET);
+  if (sh) formatMeter_(sh);
+  var view = ss.getSheetByName(CAT_VIEW_SHEET);
+  var catalog = view && view.getLastRow() >= 2 ? view.getRange(2, 1, view.getLastRow() - 1, 3).getValues() : null;
+  buildMonthly_(ss, catalog);
+  Logger.log('Đã sắp lại SoDien và dựng lại BangThang.');
 }
 
 function ymText_(ss, v) {
@@ -302,7 +338,7 @@ function meterPull_(ss) {
       persons: Number(r[7]) || 0,
       waterPrice: Number(r[8]) || 0,
       date: dateText_(ss, r[11]),
-      updatedAt: Number(r[12]) || 0
+      updatedAt: millis_(r[12])
     });
   }
   return out;
@@ -368,10 +404,15 @@ function colLetter_(n) {
 
 // Trang đầu tiên: bảng cộng theo tháng giống file Excel cũ. Chỉ hiện dòng có số; mỗi ô là công thức đọc từ GiaoDich.
 // Tên dòng ở BangThang: tiền ăn cho bố mẹ và cho vợ con tách riêng khỏi "Ăn uống".
+// "Tiền kinh doanh" ghi trước đây chính là doanh thu giặt là.
+function renamed_(group) {
+  return group === 'Tiền kinh doanh' ? 'Doanh thu giặt là' : group;
+}
+
 function grp_(group, item) {
   if (/^Tiền ăn gia đình/.test(item)) return 'Chi tiêu bố mẹ';
   if (/^Tiền ăn cho con/.test(item)) return 'Chi tiêu vợ con';
-  return group;
+  return renamed_(group);
 }
 
 // Ba mảng kinh doanh: mỗi mảng lấy theo tên nhóm lớn ở cột Nhóm lớn.
@@ -398,6 +439,7 @@ function bizNew_() {
 }
 
 function bizAdd_(b, loai, group, item, amt) {
+  group = renamed_(group);
   for (var i = 0; i < SEGMENTS.length; i++) {
     if (loai === 'Thu' && group === SEGMENTS[i][1]) b.seg[i] += amt;
     if (loai === 'Chi' && group === SEGMENTS[i][2]) b.seg[i] -= amt;
