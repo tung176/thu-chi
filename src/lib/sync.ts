@@ -197,7 +197,8 @@ export function meterRow(r: MeterRecord): Row {
     r.floor,
     r.prev ?? '',
     r.curr ?? '',
-    b ? b.used : '',
+    // Số dùng hiện cả ở tháng cũ; cột tiền của tháng cũ vẫn để trống.
+    r.prev !== null && r.curr !== null && r.curr >= r.prev ? r.curr - r.prev : '',
     r.kwhPrice,
     b ? b.elec : '',
     r.persons,
