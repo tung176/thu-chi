@@ -11,22 +11,7 @@
   --accent: #0a84ff;
   --kind-bg: #fff3d6;
   --group-bg: #f7f7fa;
-  color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000;
-    --card: #1c1c1e;
-    --text: #f2f2f7;
-    --muted: #98989f;
-    --line: #2c2c2e;
-    --thu: #34c759;
-    --thu-bg: #12301d;
-    --chi: #ff6961;
-    --chi-bg: #3a1a19;
-    --kind-bg: #3a3014;
-    --group-bg: #232326;
-  }
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -506,9 +491,6 @@ html { touch-action: manipulation; }
 
 /* Bảng tháng: màu dòng giống trang BangThang (màu đặc để cột tên cố định không bị chữ chạy xuyên qua) */
 :root { --balance-bg: #cfe2f3; --total-thu-bg: #a8d5a2; --total-chi-bg: #f4b6a6; --sheet-thu-bg: #e6f4e3; --sheet-chi-bg: #fbe5df; --seg-bg: #fff2cc; }
-@media (prefers-color-scheme: dark) {
-  :root { --balance-bg: #16324a; --total-thu-bg: #1f4a22; --total-chi-bg: #5a2a1f; --sheet-thu-bg: #132b17; --sheet-chi-bg: #34201c; --seg-bg: #3a3014; }
-}
 .grid .row.total-thu th.name, .grid .row.total-thu td { background: var(--total-thu-bg); color: var(--text); }
 .grid .row.total-chi th.name, .grid .row.total-chi td { background: var(--total-chi-bg); color: var(--text); }
 .grid .row.sheet-thu th.name, .grid .row.sheet-thu td { background: var(--sheet-thu-bg); }
@@ -542,7 +524,114 @@ html { touch-action: manipulation; }
 .cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat-line b { font-variant-numeric: tabular-nums; }
 .cat-track { display: block; height: 6px; border-radius: 3px; background: var(--group-bg); overflow: hidden; }
-@media (prefers-color-scheme: dark) { .cat-track { background: var(--line); } }
 .cat-track > span { display: block; height: 100%; border-radius: 3px; }
 .cat-pct { flex: none; width: 34px; text-align: right; font-size: 13px; color: var(--muted); }
 .cat-go { flex: none; color: var(--muted); font-size: 18px; }
+
+/* ================= Phong cách mới trên nền sáng =================
+   Thẻ trắng bo lớn, thanh chọn và nút dạng viên thuốc, số quan trọng chữ to, thanh tab nổi. */
+:root {
+  --text: #17171a;
+  --muted: #706f77;
+  --line: #e5e5ea;
+  --accent: #2f6fc4;
+  --accent-soft: #e5eefb;
+  --group-bg: #f5f5f8;
+  --r-card: 20px;
+  --r-field: 14px;
+}
+.topbar { padding-bottom: 10px; }
+.topbar h1 { font-size: 26px; font-weight: 700; letter-spacing: -.4px; }
+.gear { width: 40px; height: 40px; border: 1px solid var(--line); }
+.sync-pill { border: 1px solid var(--line); padding: 5px 11px; }
+.sync-pill.error { border-color: transparent; }
+
+/* Thẻ */
+.card, .tile, .gap-card { border-radius: var(--r-card); padding: 16px; }
+.days, .recent { border-radius: var(--r-card); }
+.recent li { padding: 11px 14px; }
+.card-head h2, .sec { font-size: 16px; }
+.sec { margin: 22px 4px 10px; }
+
+/* Thanh chọn */
+.seg { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 3px; }
+.seg button { border-radius: 999px; padding: 8px 0; }
+.seg button.on { background: var(--accent); color: #fff; }
+.seg button.on.chi { background: var(--chi); color: #fff; }
+.seg button.on.thu { background: var(--thu); color: #fff; }
+.card .seg, .picker .seg { background: var(--group-bg); }
+
+/* Nút và ô nhập */
+.chip.big { border-radius: 999px; }
+.save, .quick-go { border-radius: 999px; }
+.quick-input { border-radius: 18px; }
+.key { border-radius: 16px; }
+.manual-toggle { border-radius: 999px; }
+.note, .msg, .fee-msg, .ms-amt, .picker-search, .picker-add, .picker-form input, .picker-form select, .code-box { border-radius: var(--r-field); }
+.todo-btn { border-radius: 999px; }
+.sheet { border-radius: 24px 24px 0 0; }
+.close { width: 34px; height: 34px; }
+.nav { width: 40px; height: 40px; border: 1px solid var(--line); }
+.toast { bottom: 92px; border-radius: 18px; }
+
+/* Số quan trọng */
+.amt { font-weight: 700; letter-spacing: -1px; }
+.ov-title { font-size: 17px; }
+.tiles { gap: 10px; }
+.tile-v { font-size: 19px; letter-spacing: -.3px; margin-top: 2px; }
+.tile-v.big { font-size: 30px; letter-spacing: -.6px; }
+.tile.chi-tint { background: var(--chi-bg); }
+.tile-ico { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; margin-bottom: 10px; }
+.tile-ico.thu { background: var(--thu-bg); color: var(--thu); }
+.tile-ico.chi { background: #fff; color: var(--chi); }
+
+/* Phí Dịch Vụ */
+.fee-period .chip.big { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; font-size: 20px; line-height: 1; }
+.fee-period b { font-size: 16px; }
+.fee-total b { font-size: 19px; margin-top: 4px; letter-spacing: -.3px; }
+.fee-card { gap: 10px; }
+.fee-sum { font-size: 26px; letter-spacing: -.5px; }
+.fee-inputs input, .fee-pay input { padding: 11px 12px; }
+
+/* Thanh tab nổi: biểu tượng trên, chữ dưới */
+.tabbar {
+  margin: 4px 10px calc(env(safe-area-inset-bottom) + 6px); padding: 4px; gap: 2px;
+  border: 1px solid var(--line); border-radius: 30px; background: var(--card);
+  box-shadow: 0 4px 18px rgba(20, 20, 40, .08);
+}
+.tabbar button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 5px 0 4px; border-radius: 24px; font-size: 11px; font-weight: 600; letter-spacing: -.2px; color: var(--muted);
+}
+.tabbar button.on { background: var(--accent-soft); color: var(--accent); }
+.tabbar svg { display: block; }
+@media (max-width: 340px) { .tabbar { margin-left: 4px; margin-right: 4px; } .tabbar button { font-size: 10px; } }
+
+/* Tab Cài đặt: chọn giao diện */
+.theme-title { font-size: 16px; margin: 0 0 10px; }
+.theme-seg { margin: 0; }
+
+/* Sáu tab: chữ gọn lại để không chen nhau */
+.tabbar { margin-left: 6px; margin-right: 6px; gap: 0; }
+.tabbar button { font-size: 10.5px; letter-spacing: -.3px; padding-left: 0; padding-right: 0; }
+@media (max-width: 380px) { .tabbar { margin-left: 4px; margin-right: 4px; padding: 3px; } .tabbar button { font-size: 10px; } }
+
+/* ================= Giao diện tối ================= */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #141416; --card: #1f1f22; --text: #f4f2ee; --muted: #9b9893; --line: #34343a;
+  --thu: #4cc774; --thu-bg: #1d3324; --chi: #f0736c; --chi-bg: #3a2022;
+  --accent: #6f9fd8; --accent-soft: #26354b; --kind-bg: #3a3014; --group-bg: #29292e;
+  --balance-bg: #1c3247; --total-thu-bg: #214a27; --total-chi-bg: #582c22; --sheet-thu-bg: #17271b; --sheet-chi-bg: #2d201d; --seg-bg: #383017;
+}
+:root[data-theme='dark'] .seg button.on, :root[data-theme='dark'] .chip.sel, :root[data-theme='dark'] .quick-go:not(:disabled), :root[data-theme='dark'] .update-bar { color: #0d1622; }
+:root[data-theme='dark'] .save.chi:not(:disabled), :root[data-theme='dark'] .save.thu:not(:disabled) { color: #14100f; }
+:root[data-theme='dark'] .tile-ico.chi { background: #4b2b2e; }
+:root[data-theme='dark'] .cat-track { background: var(--line); }
+:root[data-theme='dark'] .toast { background: #3a3a40; }
+:root[data-theme='dark'] .tabbar { box-shadow: 0 4px 18px rgba(0, 0, 0, .45); }
+
+/* Màn rất hẹp: tên tab xuống hai dòng để không dính nhau */
+@media (max-width: 345px) { .tabbar button { white-space: normal; line-height: 1.15; padding-left: 2px; padding-right: 2px; justify-content: flex-start; } }
+.settings .card h2 { font-size: 16px; margin: 0 0 8px; }
+.settings .card-head h2 { margin: 0; }

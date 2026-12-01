@@ -5,6 +5,7 @@ import { MonthTable } from './MonthTable'
 import { Overview } from './Overview'
 import { Settings } from './Settings'
 import { ServiceFee } from './ServiceFee'
+import { TabIcon } from './TabIcon'
 import { loadMeter, putMeter, type MeterRecord } from './lib/meter'
 import { CATEGORIES, mergeCategories } from './data/categories'
 import { delCategory, loadCategories, loadTxns, putMany, putTxn, replaceSummary } from './lib/db'
@@ -353,13 +354,6 @@ export default function App() {
             {syncLabel}
           </button>
         )}
-        <button
-          className={`gear ${tab === 'settings' ? 'on' : ''}${syncLabel ? '' : ' push'}`}
-          onClick={() => setTab('settings')}
-          aria-label="Cài đặt"
-        >
-          ⚙
-        </button>
       </header>
       <main className="main">
         {tab === 'entry' && (
@@ -426,19 +420,28 @@ export default function App() {
       </main>
       <nav className="tabbar">
         <button className={tab === 'entry' ? 'on' : ''} onClick={() => setTab('entry')}>
+          <TabIcon name="entry" />
           Nhập
         </button>
         <button className={tab === 'days' ? 'on' : ''} onClick={() => setTab('days')}>
+          <TabIcon name="days" />
           Theo ngày
         </button>
         <button className={tab === 'fee' ? 'on' : ''} onClick={() => setTab('fee')}>
+          <TabIcon name="fee" />
           Phí Dịch Vụ
         </button>
         <button className={tab === 'overview' ? 'on' : ''} onClick={() => setTab('overview')}>
+          <TabIcon name="overview" />
           Tổng quan
         </button>
         <button className={tab === 'table' ? 'on' : ''} onClick={() => setTab('table')}>
+          <TabIcon name="table" />
           Bảng tháng
+        </button>
+        <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>
+          <TabIcon name="settings" />
+          Cài đặt
         </button>
       </nav>
     </div>

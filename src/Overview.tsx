@@ -131,10 +131,16 @@ export function Overview({
 
       <div className="tiles">
         <div className="tile">
+          <span className="tile-ico thu" aria-hidden="true">
+            <Arrow d="M16 8 8 16M8 9v7h7" />
+          </span>
           <div className="tile-l">Thu</div>
           <div className="tile-v thu">{vnd(thu)}</div>
         </div>
-        <div className="tile">
+        <div className="tile chi-tint">
+          <span className="tile-ico chi" aria-hidden="true">
+            <Arrow d="M8 16 16 8M9 8h7v7" />
+          </span>
           <div className="tile-l">Chi</div>
           <div className="tile-v chi">{vnd(chi)}</div>
         </div>
@@ -189,6 +195,14 @@ export function Overview({
         onRemoveCategory={onRemoveCategory}
       />
     </div>
+  )
+}
+
+function Arrow({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 
