@@ -485,3 +485,24 @@ html { touch-action: manipulation; }
 .picker-form .chip:disabled { opacity: .45; }
 
 .picker-form .seg { margin: 0; flex: none; }
+
+/* Tab Phí Dịch Vụ */
+.tabbar button { min-width: 0; font-size: 12px; white-space: nowrap; letter-spacing: -.1px; }
+.fee { display: flex; flex-direction: column; gap: 12px; }
+.fee .card { margin: 0; }
+.fee-period { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fee-total { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 12px; color: var(--muted); }
+.fee-total b { display: block; font-size: 16px; color: var(--text); }
+.fee-total b.thu { color: var(--thu); }
+.fee-total b.chi { color: var(--chi); }
+.fee-card { display: flex; flex-direction: column; gap: 8px; }
+.fee-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.fee-inputs label:last-child { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; }
+.fee-inputs label:last-child input { flex: 1; }
+.fee-inputs label, .fee-pay label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.fee-inputs input, .fee-pay input { width: 100%; min-width: 0; margin: 0; font-size: 16px; }
+.fee-sum { font-size: 18px; font-weight: 700; }
+.fee-msg { margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font: inherit; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.fee-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--chi); }
+.fee-pay { display: flex; flex-direction: column; gap: 8px; }
+.fee .chip:disabled { opacity: .45; }

@@ -14,6 +14,7 @@ import {
 import { exportFile, importBackup } from './lib/backup'
 import type { SyncStatus } from './lib/sync'
 import { SyncCard } from './SyncCard'
+import { FeeSettings } from './FeeSettings'
 
 const mask = (k: string) => (k ? `••••••••${k.slice(-4)}` : 'Chưa có key')
 
@@ -112,6 +113,8 @@ export function Settings({ onImported, sync, onSyncNow, onSyncConfigChanged }: P
 
   return (
     <div className="page settings">
+      <FeeSettings />
+
       <section className="card">
         <div className="card-head">
           <h2>AI xếp danh mục</h2>

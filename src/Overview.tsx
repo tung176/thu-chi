@@ -14,8 +14,10 @@ import { TxnSheet, type Picked } from './TxnSheet'
 import { Debts } from './Debts'
 import { balanceOn, interestTo } from './lib/overdraft'
 import { planStatuses } from './lib/plan'
+import { LAUNDRY_ELEC_ID, laundryElecByMonth, type MeterRecord } from './lib/meter'
 
 interface Props {
+  meter: MeterRecord[]
   categories: Category[]
   txns: Txn[]
   /** Giao dịch thật đã lưu (không gồm số suy ra), dùng cho phần nợ. */
@@ -34,6 +36,7 @@ interface Props {
 const monthTitle = (m: string) => `Tháng ${Number(m.slice(5))}/${m.slice(0, 4)}`
 
 export function Overview({
+  meter,
   categories,
   txns,
   realTxns,
@@ -46,6 +49,12 @@ export function Overview({
   onRemoveCategory,
 }: Props) {
   const leaf = useMemo(() => sumByLeafMonth(txns), [txns])
+  // Chỉ dùng cho phần so sánh: thêm điện giặt là, không tính vào tổng Chi.
+  const gapLeaf = useMemo(() => {
+    const m = new Map(leaf)
+    for (const [month, v] of laundryElecByMonth(meter)) m.set(`${LAUNDRY_ELEC_ID}|${month}`, v)
+    return m
+  }, [leaf, meter])
   const thuTree = useMemo(() => buildTree(categories, 'thu'), [categories])
   const chiTree = useMemo(() => buildTree(categories, 'chi'), [categories])
 
@@ -168,7 +177,7 @@ export function Overview({
 
       <h2 className="sec">So sánh thu và chi</h2>
       {GAPS.map((g) => {
-        const r = computeGap(g, period, leaf, categories)
+        const r = computeGap(g, period, gapLeaf, categories)
         const max = Math.max(r.inAmt, r.outAmt, 1)
         const worse = r.diff > 0
         return (

@@ -1,6 +1,7 @@
 import type { Category } from '../types'
 import { expandIds, hasTxn, sumIds } from './aggregate'
 import { SEGMENTS } from './business'
+import { LAUNDRY_ELEC_ID } from './meter'
 
 export interface PieSlice {
   key: string
@@ -103,8 +104,8 @@ export const GAPS: Gap[] = [
     title: `Mảng ${s.name}: thu so với chi`,
     inLabel: 'Thu',
     inIds: s.thu,
-    outLabel: 'Chi',
-    outIds: s.chi,
+    outLabel: s.key === 'giatla' ? 'Chi và điện tầng 1 (tạm tính)' : 'Chi',
+    outIds: s.key === 'giatla' ? [...s.chi, LAUNDRY_ELEC_ID] : s.chi,
     worse: 'Lỗ',
     better: 'Lãi',
   })),

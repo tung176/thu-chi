@@ -2,6 +2,7 @@
 // Không phụ thuộc Google nên luôn dùng được.
 import type { Category, Txn } from '../types'
 import { loadCategories, loadTxns, putMany } from './db'
+import { loadMeter, mergeMeter, type MeterRecord } from './meter'
 
 export interface Backup {
   app: 'thu-chi'
@@ -11,16 +12,19 @@ export interface Backup {
   categories: Category[]
   /** Gồm cả khoản đã xóa (đánh dấu deleted) để khôi phục không làm sống lại khoản đã xóa. */
   txns: Txn[]
+  /** Số điện đã chốt. File sao lưu cũ không có phần này. */
+  meter?: MeterRecord[]
 }
 
 export async function buildBackup(): Promise<Backup> {
-  const [txns, cats] = await Promise.all([loadTxns(), loadCategories()])
+  const [txns, cats, meter] = await Promise.all([loadTxns(), loadCategories(), loadMeter()])
   return {
     app: 'thu-chi',
     version: 1,
     exportedAt: new Date().toISOString(),
     categories: cats.filter((c) => c.id.startsWith('u-')),
     txns,
+    meter,
   }
 }
 
@@ -91,6 +95,7 @@ export async function importBackup(text: string): Promise<ImportResult> {
 
   if (write.length) await putMany('txns', write)
   if (cats.length) await putMany('categories', cats)
+  await mergeMeter(data.meter)
   return { added, updated, skipped }
 }
 

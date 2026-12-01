@@ -5,6 +5,7 @@ import { CATEGORIES } from '../data/categories'
 import { needsClassify } from './business'
 import { importBackup, type ImportResult } from './backup'
 import { loadCategories, loadTxns } from './db'
+import { billOf, loadMeter, type MeterRecord } from './meter'
 import { parsePlanName, planName } from './plan'
 import { overdraftName, parseOverdraftName } from './overdraft'
 
@@ -57,12 +58,20 @@ interface State {
   lastAt: number
   /** Dấu vân tay của danh mục tự tạo đã đẩy lần cuối, để biết khi nào danh mục (ví dụ kế hoạch trả góp) đổi. */
   catSig?: string
+  /** Dấu vân tay của số điện đã được Sheet nhận. */
+  meterSig?: string
 }
 
 export function getSyncState(): State {
   try {
     const s = JSON.parse(read(K_STATE) || '{}') as Partial<State>
-    return { fullPushed: !!s.fullPushed, lastPushed: s.lastPushed ?? 0, lastAt: s.lastAt ?? 0, catSig: s.catSig }
+    return {
+      fullPushed: !!s.fullPushed,
+      lastPushed: s.lastPushed ?? 0,
+      lastAt: s.lastAt ?? 0,
+      catSig: s.catSig,
+      meterSig: s.meterSig,
+    }
   } catch {
     return { fullPushed: false, lastPushed: 0, lastAt: 0 }
   }
@@ -180,6 +189,26 @@ export function toRow(t: Txn, cats: Category[]): Row {
   ]
 }
 
+/** Một lần chốt số thành một dòng của trang SoDien, đúng thứ tự cột trong Code.gs. */
+export function meterRow(r: MeterRecord): Row {
+  const b = billOf(r)
+  return [
+    r.month,
+    r.floor,
+    r.prev ?? '',
+    r.curr ?? '',
+    b ? b.used : '',
+    r.kwhPrice,
+    b ? b.elec : '',
+    r.persons,
+    r.waterPrice,
+    b ? b.water : '',
+    b ? b.total : '',
+    r.date,
+    r.updatedAt,
+  ]
+}
+
 function pendingOf(all: Txn[], st: State): Txn[] {
   return st.fullPushed ? all.filter((t) => (t.updatedAt ?? 0) > st.lastPushed) : all
 }
@@ -208,9 +237,25 @@ export async function pushNow(force = false): Promise<{ pushed: number }> {
   const sig = JSON.stringify([custom, catalog])
   const catsChanged = sig !== st.catSig
 
-  if (pend.length === 0 && !catsChanged) return { pushed: 0 }
+  const meterRows = (await loadMeter()).sort((a, b) => a.id.localeCompare(b.id)).map(meterRow)
+  const meterNow = JSON.stringify(meterRows)
+  const meterChanged = meterRows.length > 0 && (force || meterNow !== st.meterSig)
 
-  if (pend.length === 0) {
+  if (pend.length === 0 && !catsChanged && !meterChanged) return { pushed: 0 }
+
+  let meterSig = st.meterSig
+  if (meterChanged) {
+    const reply = await post<Reply & { meter?: number }>('upsert', {
+      rows: [],
+      categories: custom,
+      catalog,
+      meter: meterRows,
+    })
+    // Mã Apps Script bản cũ không trả lời mục này: để lần sau gửi lại.
+    if (typeof reply.meter === 'number') meterSig = meterNow
+  }
+
+  if (pend.length === 0 && catsChanged && !meterChanged) {
     // Chỉ danh mục đổi (ví dụ vừa thêm kế hoạch trả góp): đẩy riêng danh mục.
     await post('upsert', { rows: [], categories: custom, catalog })
   }
@@ -218,13 +263,14 @@ export async function pushNow(force = false): Promise<{ pushed: number }> {
     await post('upsert', { rows: pend.slice(i, i + CHUNK).map((t) => toRow(t, cats)), categories: custom, catalog })
   }
   const lastPushed = Math.max(st.lastPushed, ...pend.map((t) => t.updatedAt ?? 0))
-  setState({ fullPushed: true, lastPushed, lastAt: Date.now(), catSig: sig })
+  setState({ fullPushed: true, lastPushed, lastAt: Date.now(), catSig: sig, meterSig })
   return { pushed: pend.length }
 }
 
 interface PullReply extends Reply {
   txns: Txn[]
   categories: { id: string; name: string; kind: 'thu' | 'chi'; parentId: string }[]
+  meter?: MeterRecord[]
 }
 
 /** Kéo toàn bộ từ Sheet về máy này. Chỉ thêm hoặc cập nhật, không xóa gì đang có. */
@@ -249,6 +295,7 @@ export async function pullNow(): Promise<ImportResult> {
         }
       }),
       txns: data.txns,
+      meter: data.meter,
     }),
   )
   // Mọi thứ vừa kéo về đã có sẵn trong Sheet, nên không cần đẩy lại.

@@ -15,15 +15,18 @@ import { monthLabel, TxnSheet, type Picked } from './TxnSheet'
 import { monthLoanStats } from './lib/overdraft'
 import { planOwedAt } from './lib/plan'
 import { SEGMENTS, UTILITY } from './lib/business'
+import { laundryElecByMonth, type MeterRecord } from './lib/meter'
 
 interface Props {
   categories: Category[]
   txns: Txn[]
   months: string[]
   currentMonth: string
+  meter: MeterRecord[]
 }
 
-export function MonthTable({ categories, txns, months, currentMonth }: Props) {
+export function MonthTable({ categories, txns, months, currentMonth, meter }: Props) {
+  const laundry = useMemo(() => laundryElecByMonth(meter), [meter])
   const leaf = useMemo(() => sumByLeafMonth(txns), [txns])
   const thuTree = useMemo(() => buildTree(categories, 'thu'), [categories])
   const chiTree = useMemo(() => buildTree(categories, 'chi'), [categories])
@@ -166,16 +169,20 @@ export function MonthTable({ categories, txns, months, currentMonth }: Props) {
                 )
               })}
             </tr>
-            {section('LÃI TỪNG MẢNG (Thu − Chi, chưa trừ điện nước dùng chung)')}
+            {section('LÃI TỪNG MẢNG (Thu − Chi; giặt là đã trừ điện tầng 1, điện nước còn lại chưa trừ)')}
             {SEGMENTS.map((s) => (
               <tr className="row depth0" key={s.key}>
                 <th className="name">{s.name}</th>
                 {months.map((m) => {
-                  const v = total(s.thu, m) - total(s.chi, m)
+                  const v = total(s.thu, m) - total(s.chi, m) - (s.key === 'giatla' ? (laundry.get(m) ?? 0) : 0)
                   return signed(m, v, v < 0 ? 'neg' : 'pos')
                 })}
               </tr>
             ))}
+            <tr className="row depth0">
+              <th className="name">Điện giặt là (tạm tính, tầng 1)</th>
+              {months.map((m) => cell(m, laundry.get(m) ?? 0, undefined, 'chi'))}
+            </tr>
             {section('ĐIỆN NƯỚC CẢ TÒA NHÀ')}
             <tr className="row depth0">
               <th className="name">{UTILITY.thu.label}</th>

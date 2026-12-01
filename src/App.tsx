@@ -4,6 +4,8 @@ import { Entry } from './Entry'
 import { MonthTable } from './MonthTable'
 import { Overview } from './Overview'
 import { Settings } from './Settings'
+import { ServiceFee } from './ServiceFee'
+import { loadMeter, putMeter, type MeterRecord } from './lib/meter'
 import { CATEGORIES } from './data/categories'
 import { delCategory, loadCategories, loadTxns, putMany, putTxn, replaceSummary } from './lib/db'
 import {
@@ -20,7 +22,7 @@ import { withDerived } from './lib/derived'
 import { buildPhrases, hasMarks, unify } from './lib/phrases'
 import type { Category, History, Txn } from './types'
 
-type Tab = 'entry' | 'days' | 'overview' | 'table' | 'settings'
+type Tab = 'entry' | 'days' | 'fee' | 'overview' | 'table' | 'settings'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -62,6 +64,18 @@ export default function App() {
   const [txns, setTxns] = useState<Txn[] | null>(null)
   const [started, setStarted] = useState(false)
   const [error, setError] = useState('')
+  const [meter, setMeter] = useState<MeterRecord[]>([])
+
+  useEffect(() => {
+    loadMeter()
+      .then(setMeter)
+      .catch((e) => window.__fatal?.('Không đọc được số điện trong máy.', e))
+  }, [])
+
+  const saveMeter = (r: MeterRecord) => {
+    setMeter((cur) => [...cur.filter((x) => x.id !== r.id), r])
+    void putMeter([r])
+  }
 
   const importHistory = async (h: History) => {
     await replaceSummary(h.txns)
@@ -109,6 +123,7 @@ export default function App() {
     const [t, c] = await Promise.all([loadTxns(), loadCategories()])
     setCategories(mergeCategories(c))
     setTxns(t.filter((x) => !x.deleted))
+    setMeter(await loadMeter())
   }
 
   const addTxn = (raw: Txn) => {
@@ -232,7 +247,7 @@ export default function App() {
     void countPending().then((p) => setSync((s) => ({ ...s, pending: p })))
     const timer = setTimeout(() => void runSync(), 3000)
     return () => clearTimeout(timer)
-  }, [txns, categories, runSync])
+  }, [txns, categories, meter, runSync])
 
   useEffect(() => {
     const onOnline = () => {
@@ -324,6 +339,8 @@ export default function App() {
       ? 'Nhập'
       : tab === 'days'
         ? 'Theo ngày'
+        : tab === 'fee'
+          ? 'Phí Dịch Vụ'
         : tab === 'overview'
           ? 'Tổng quan'
           : tab === 'table'
@@ -376,8 +393,19 @@ export default function App() {
             onUpdate={updateTxn}
           />
         )}
+        {tab === 'fee' && (
+          <ServiceFee
+            records={meter}
+            txns={txns}
+            today={todayStr}
+            onSave={saveMeter}
+            onAdd={addTxn}
+            onOpenSettings={() => setTab('settings')}
+          />
+        )}
         {tab === 'overview' && (
           <Overview
+            meter={meter}
             categories={categories}
             txns={viewTxns}
             realTxns={txns}
@@ -393,7 +421,7 @@ export default function App() {
         {tab === 'table' && (
           <>
             <p className="hint">Vuốt ngang để xem các tháng. Chạm tên nhóm để mở/gập, chạm một ô số để xem giao dịch.</p>
-            <MonthTable categories={categories} txns={viewTxns} months={months} currentMonth={thisMonth} />
+            <MonthTable meter={meter} categories={categories} txns={viewTxns} months={months} currentMonth={thisMonth} />
           </>
         )}
         {tab === 'settings' && (
@@ -411,6 +439,9 @@ export default function App() {
         </button>
         <button className={tab === 'days' ? 'on' : ''} onClick={() => setTab('days')}>
           Theo ngày
+        </button>
+        <button className={tab === 'fee' ? 'on' : ''} onClick={() => setTab('fee')}>
+          Phí Dịch Vụ
         </button>
         <button className={tab === 'overview' ? 'on' : ''} onClick={() => setTab('overview')}>
           Tổng quan

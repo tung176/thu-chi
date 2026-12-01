@@ -29,6 +29,12 @@ var ID_COL = 9; // cột I: Mã khoản
 var IN_LEN = 14; // dòng app gửi lên có 14 phần (thứ tự cũ, không đổi để app và mã này khớp với mọi phiên bản)
 var DEL_PREFIX = '[Đã xóa] ';
 var CAT_HEADERS = ['Mã danh mục', 'Tên', 'Loại', 'Nhóm cha'];
+var METER_SHEET = 'SoDien'; // số điện chốt hằng tháng; mỗi dòng là một tầng của một tháng dùng điện
+var METER_HEADERS = [
+  'Tháng dùng điện', 'Tầng', 'Số cũ', 'Số mới', 'Số dùng', 'Giá điện', 'Tiền điện', 'Số người', 'Giá nước/người',
+  'Tiền nước', 'Tổng', 'Ngày chốt', 'Cập nhật lúc'
+];
+var LAUNDRY_FLOOR = 1; // tầng dùng điện cho giặt là
 var PLACEHOLDER = 'DOI-CHUOI-NAY-THANH-MA-BI-MAT-CUA-BAN';
 
 function out_(obj) {
@@ -55,7 +61,7 @@ function doPost(e) {
       var ss = SpreadsheetApp.getActiveSpreadsheet();
       migrate_(ss);
       if (req.action === 'ping') return out_(ping_(ss));
-      if (req.action === 'upsert') return out_(upsert_(ss, req.rows || [], req.categories || [], req.catalog || null));
+      if (req.action === 'upsert') return out_(upsert_(ss, req.rows || [], req.categories || [], req.catalog || null, req.meter || null));
       if (req.action === 'pull') return out_(pull_(ss));
       return out_({ ok: false, error: 'Yêu cầu không hợp lệ.' });
     } finally {
@@ -174,7 +180,7 @@ function ping_(ss) {
 
 // Ghi các dòng: có mã khoản rồi thì cập nhật dòng đó, chưa có thì thêm vào cuối. Gửi lại nhiều lần không bị trùng.
 // Sau khi ghi, sắp lại theo ngày rồi giờ và dựng lại Bảng tháng.
-function upsert_(ss, rows, cats, catalog) {
+function upsert_(ss, rows, cats, catalog, meter) {
   var sh = txSheet_(ss);
   var last = sh.getLastRow();
 
@@ -214,8 +220,92 @@ function upsert_(ss, rows, cats, catalog) {
 
   upsertCats_(ss, cats);
   if (catalog) writeCatalog_(ss, catalog);
+  var reply = { ok: true, added: appendRows.length, updated: updated };
+  if (meter) reply.meter = upsertMeter_(ss, meter);
   buildMonthly_(ss, catalog);
-  return { ok: true, added: appendRows.length, updated: updated };
+  return reply;
+}
+
+// Ghi số điện: cùng tháng và tầng thì cập nhật dòng đó, chưa có thì thêm. Không xóa dòng nào.
+function upsertMeter_(ss, rows) {
+  var sh = ss.getSheetByName(METER_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(METER_SHEET);
+    sh.getRange(1, 1, 1, METER_HEADERS.length).setValues([METER_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.getRange('L:L').setNumberFormat('@');
+    sh.getRange('F:G').setNumberFormat('#,##0');
+    sh.getRange('I:K').setNumberFormat('#,##0');
+    sh.getRange('M:M').setNumberFormat('0');
+    sh.setColumnWidth(1, 130);
+  }
+  var last = sh.getLastRow();
+  var index = {};
+  if (last >= 2) {
+    var keys = sh.getRange(2, 1, last - 1, 2).getValues();
+    for (var i = 0; i < keys.length; i++) index[ymText_(ss, keys[i][0]) + '|' + Number(keys[i][1])] = i + 2;
+  }
+  var appendRows = [];
+  var count = 0;
+  for (var k = 0; k < rows.length; k++) {
+    var r = rows[k];
+    if (!r || r.length !== METER_HEADERS.length) continue;
+    var key = text_(r[0]) + '|' + Number(r[1]);
+    count++;
+    if (index[key]) sh.getRange(index[key], 1, 1, METER_HEADERS.length).setValues([r]);
+    else {
+      appendRows.push(r);
+      index[key] = last + appendRows.length;
+    }
+  }
+  if (appendRows.length) sh.getRange(last + 1, 1, appendRows.length, METER_HEADERS.length).setValues(appendRows);
+  return count;
+}
+
+function ymText_(ss, v) {
+  return dateText_(ss, v).slice(0, 7);
+}
+
+function meterValues_(ss) {
+  var sh = ss.getSheetByName(METER_SHEET);
+  return sh && sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, METER_HEADERS.length).getValues() : [];
+}
+
+// Điện tầng giặt là dùng trong tháng M tính vào tháng M+1, cùng chỗ với doanh thu giặt là của tháng M.
+function laundryElec_(ss) {
+  var vals = meterValues_(ss);
+  var out = {};
+  for (var i = 0; i < vals.length; i++) {
+    if (Number(vals[i][1]) !== LAUNDRY_FLOOR || !(Number(vals[i][6]) > 0)) continue;
+    out[monthAdd_(ymText_(ss, vals[i][0]), 1)] = Number(vals[i][6]);
+  }
+  return out;
+}
+
+// Đổi dòng trên trang SoDien về dạng app dùng, khi khôi phục sang máy khác.
+function meterPull_(ss) {
+  var vals = meterValues_(ss);
+  var out = [];
+  var numOrNull = function (v) { return v === '' || v === null ? null : Number(v); };
+  for (var i = 0; i < vals.length; i++) {
+    var r = vals[i];
+    var month = ymText_(ss, r[0]);
+    if (month.length !== 7) continue;
+    out.push({
+      id: month + '|' + Number(r[1]),
+      month: month,
+      floor: Number(r[1]),
+      prev: numOrNull(r[2]),
+      curr: numOrNull(r[3]),
+      kwhPrice: Number(r[5]) || 0,
+      persons: Number(r[7]) || 0,
+      waterPrice: Number(r[8]) || 0,
+      date: dateText_(ss, r[11]),
+      updatedAt: Number(r[12]) || 0
+    });
+  }
+  return out;
 }
 
 function upsertCats_(ss, cats) {
@@ -386,6 +476,12 @@ function buildMonthly_(ss, catalog) {
     if (!biz[bm]) biz[bm] = bizNew_();
     bizAdd_(biz[bm], text_(v[2]), text_(v[3]), text_(v[4]), Number(v[6]) || 0);
   }
+  var laundry = laundryElec_(ss);
+  list.forEach(function (ym2) {
+    if (!laundry[ym2]) return;
+    if (!biz[ym2]) biz[ym2] = bizNew_();
+    biz[ym2].seg[1] -= laundry[ym2];
+  });
   var thuRow = ['THU', ''];
   var chiRow = ['CHI', ''];
   var conRow = ['CÒN LẠI (Thu − Chi)', ''];
@@ -428,11 +524,15 @@ function buildMonthly_(ss, catalog) {
     extra.push(row);
   };
   extra.push(blank);
-  addRow('LÃI TỪNG MẢNG (Thu − Chi)', '', null);
+  addRow('LÃI TỪNG MẢNG (Thu − Chi; giặt là đã trừ điện tầng 1)', '', null);
   SEGMENTS.forEach(function (sg, i3) {
     addRow('Lãi', sg[0], function (x) { return x.seg[i3]; });
   });
+  var laundryRow = ['Giặt là', 'Điện giặt là (tạm tính, tầng 1)'];
+  for (var c3 = 0; c3 < list.length; c3++) laundryRow.push(laundry[list[c3]] || '');
+  extra.push(laundryRow);
   extra.push(blank);
+  var utilAt = extra.length;
   addRow('ĐIỆN NƯỚC CẢ TÒA NHÀ', '', null);
   UTIL_LABELS.forEach(function (name, i4) {
     addRow('Điện nước', name, function (x) { return x.util[i4]; });
@@ -442,10 +542,10 @@ function buildMonthly_(ss, catalog) {
   sh.getRange(extraAt, 1, extra.length, cols).setValues(extra);
   sh.getRange(extraAt, 3, extra.length, list.length).setNumberFormat('#,##0;-#,##0;');
   sh.getRange(extraAt + 1, 1, 1, cols).setFontWeight('bold').setBackground('#fff2cc');
-  sh.getRange(extraAt + 6, 1, 1, cols).setFontWeight('bold').setBackground('#cfe2f3');
+  sh.getRange(extraAt + utilAt, 1, 1, cols).setFontWeight('bold').setBackground('#cfe2f3');
   sh.getRange(extraAt + extra.length - 1, 1, 1, cols).setFontWeight('bold');
 
-  sh.getRange(1, cols + 2).setValue('Bản mã: số tính sẵn v7 (có lãi từng mảng, điện nước), cập nhật ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM HH:mm'));
+  sh.getRange(1, cols + 2).setValue('Bản mã: số tính sẵn v8 (có điện giặt là), cập nhật ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM HH:mm'));
   sh.getRange(2, 1, 3, cols).setValues([thuRow, chiRow, conRow]);
   if (d.length) sh.getRange(first5, 1, d.length, cols).setValues(d);
   sh.getRange(2, 3, 3 + d.length, list.length).setNumberFormat('#,##0;-#,##0;');
@@ -496,7 +596,7 @@ function pull_(ss) {
       categories.push({ id: text_(cv[j][0]), name: text_(cv[j][1]), kind: text_(cv[j][2]), parentId: text_(cv[j][3]) });
     }
   }
-  return { ok: true, txns: txns, categories: categories };
+  return { ok: true, txns: txns, categories: categories, meter: meterPull_(ss) };
 }
 
 // ---------- Báo cáo chi tiêu hằng tháng qua email ----------
@@ -574,6 +674,9 @@ function sendReport_(ym, suffix) {
   var prevYm = monthAdd_(ym, -1);
   var cur = monthTotals_(ss, vals, ym);
   var prev = monthTotals_(ss, vals, prevYm);
+  var laundry = laundryElec_(ss);
+  cur.biz.seg[1] -= laundry[ym] || 0;
+  prev.biz.seg[1] -= laundry[prevYm] || 0;
   var y = Number(ym.slice(0, 4));
   var m = Number(ym.slice(5, 7));
   var lastDay = new Date(y, m, 0).getDate();
@@ -621,9 +724,11 @@ function sendReport_(ym, suffix) {
   }
   body += table('Tổng hợp', summary);
   if (detail.length) body += table('Chi theo nhóm lớn', detail);
-  body += table('Lãi từng mảng (Thu − Chi, chưa trừ điện nước dùng chung)', SEGMENTS.map(function (sg, i) {
+  var segRows = SEGMENTS.map(function (sg, i) {
     return [sg[0], cur.biz.seg[i], prev.biz.seg[i]];
-  }));
+  });
+  segRows.push(['Điện giặt là tầng 1, tạm tính (đã trừ vào Giặt là)', laundry[ym] || 0, laundry[prevYm] || 0]);
+  body += table('Lãi từng mảng (Thu − Chi; giặt là đã trừ điện tầng 1, điện nước còn lại chưa trừ)', segRows);
   var utilRows = UTIL_LABELS.map(function (name, i) {
     return [name, cur.biz.util[i], prev.biz.util[i]];
   });
