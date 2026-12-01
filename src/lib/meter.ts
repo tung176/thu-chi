@@ -8,6 +8,16 @@ export const LAUNDRY_FLOOR = 1
 export const TENANT_FLOORS = [2, 3, 4]
 export const FLOORS = [LAUNDRY_FLOOR, ...TENANT_FLOORS]
 
+/** Kỳ đầu tiên app tính tiền. Các tháng trước đã thu xong từ trước, chỉ giữ số điện để xem và làm số cũ. */
+const FIRST_BILL_MONTH = '2026-11'
+export const isHistory = (month: string) => month < FIRST_BILL_MONTH
+
+/** Ngày thu điền sẵn: thu sớm thì tính vào ngày 01 của tháng sau tháng dùng điện, còn lại là hôm nay. */
+export const defaultPayDate = (month: string, today: string) => {
+  const first = `${addMonths(month, 1)}-01`
+  return today < first ? first : today
+}
+
 /** Tiền điện thu của khách làm tròn xuống đến mức này. */
 const ROUND_DOWN = 10000
 
@@ -35,9 +45,9 @@ export interface Bill {
   total: number
 }
 
-/** null = chưa đủ hai số, hoặc số mới nhỏ hơn số cũ. */
+/** null = tháng cũ, chưa đủ hai số, hoặc số mới nhỏ hơn số cũ. */
 export function billOf(r: MeterRecord): Bill | null {
-  if (r.prev === null || r.curr === null || r.curr < r.prev) return null
+  if (isHistory(r.month) || r.prev === null || r.curr === null || r.curr < r.prev) return null
   const used = r.curr - r.prev
   const raw = used * r.kwhPrice
   if (r.floor === LAUNDRY_FLOOR) return { used, elec: raw, water: 0, total: raw }

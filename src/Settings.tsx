@@ -45,7 +45,7 @@ export function Settings({ onImported, sync, onSyncNow, onSyncConfigChanged }: P
       onImported()
       setBackupMsg({
         ok: true,
-        text: `Đã nhập: thêm ${r.added} khoản, cập nhật ${r.updated}${r.skipped ? `, bỏ qua ${r.skipped} dòng lỗi` : ''}. Dữ liệu đang có trong máy không bị xóa.`,
+        text: `Đã nhập: thêm ${r.added} khoản, cập nhật ${r.updated}${r.meter ? `, số điện ${r.meter} dòng` : ''}${r.skipped ? `, bỏ qua ${r.skipped} dòng lỗi` : ''}. Dữ liệu đang có trong máy không bị xóa.`,
       })
     } catch (e) {
       setBackupMsg({ ok: false, text: (e as Error).message })
@@ -60,7 +60,7 @@ export function Settings({ onImported, sync, onSyncNow, onSyncConfigChanged }: P
       const r = await importBackup(pasted)
       onImported()
       setPasted('')
-      setBackupMsg({ ok: true, text: `Đã nhập: thêm ${r.added} khoản, cập nhật ${r.updated}${r.skipped ? `, bỏ qua ${r.skipped} dòng lỗi` : ''}.` })
+      setBackupMsg({ ok: true, text: `Đã nhập: thêm ${r.added} khoản, cập nhật ${r.updated}${r.meter ? `, số điện ${r.meter} dòng` : ''}${r.skipped ? `, bỏ qua ${r.skipped} dòng lỗi` : ''}.` })
     } catch (e) {
       setBackupMsg({ ok: false, text: (e as Error).message })
     }

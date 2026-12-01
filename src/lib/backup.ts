@@ -32,6 +32,8 @@ export interface ImportResult {
   added: number
   updated: number
   skipped: number
+  /** Số dòng số điện được thêm hoặc cập nhật. */
+  meter: number
 }
 
 const isTxn = (t: unknown): t is Txn => {
@@ -95,8 +97,8 @@ export async function importBackup(text: string): Promise<ImportResult> {
 
   if (write.length) await putMany('txns', write)
   if (cats.length) await putMany('categories', cats)
-  await mergeMeter(data.meter)
-  return { added, updated, skipped }
+  const meter = await mergeMeter(data.meter)
+  return { added, updated, skipped, meter }
 }
 
 /** Đưa file cho người dùng: ưu tiên bảng chia sẻ của iPhone (Lưu vào Tệp), không có thì tải về. */

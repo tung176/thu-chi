@@ -5,7 +5,9 @@ import { vnd } from './lib/aggregate'
 import { addMonths } from './lib/plan'
 import {
   billOf,
+  defaultPayDate,
   FLOORS,
+  isHistory,
   getMeterConfig,
   LAUNDRY_FLOOR,
   messageOf,
@@ -81,6 +83,9 @@ export function ServiceFee({ records, txns, today, onSave, onAdd, onOpenSettings
         </button>
       </div>
 
+      {isHistory(month) && <div className="card fee-old">Tháng cũ: đã thu hết. Số điện giữ để xem và làm số cũ.</div>}
+
+      {!isHistory(month) && (
       <section className="card fee-total">
         <div>
           Phải thu ({totals.count}/{TENANT_FLOORS.length} tầng)<b>{vnd(totals.due)}</b>
@@ -92,8 +97,9 @@ export function ServiceFee({ records, txns, today, onSave, onAdd, onOpenSettings
           Còn thiếu<b className={totals.left ? 'chi' : ''}>{vnd(totals.left)}</b>
         </div>
       </section>
+      )}
 
-      {!config.account.trim() && (
+      {!isHistory(month) && !config.account.trim() && (
         <button className="todo-btn" onClick={onOpenSettings}>
           Chưa có số tài khoản trong tin nhắn. Chạm để nhập ở Cài đặt.
         </button>
@@ -123,6 +129,8 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
   const persons = laundry ? 0 : config.persons[floor]
   const [copied, setCopied] = useState('')
   const [paying, setPaying] = useState<number | null | undefined>(undefined)
+  const [payDate, setPayDate] = useState('')
+  const old = isHistory(month)
 
   const current: MeterRecord = record ?? {
     id: meterId(month, floor),
@@ -180,7 +188,7 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
     const now = new Date()
     onAdd({
       id: paymentPrefix(month, floor) + crypto.randomUUID().slice(0, 8),
-      date: today,
+      date: payDate,
       time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
       amount: paying,
       categoryId: paymentCategory(floor),
@@ -212,21 +220,27 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
     <section className="card fee-card">
       <div className="card-head">
         <h2>{laundry ? `Tầng ${floor} – giặt là` : `Tầng ${floor}`}</h2>
-        <span className="muted">{laundry ? 'Không thu tiền' : `${record ? record.persons : persons} người`}</span>
+        <span className={old && !laundry && record ? 'thu' : 'muted'}>
+          {laundry
+            ? 'Không thu tiền'
+            : `${record ? record.persons : persons} người${old && record ? ' · Đã thu' : ''}`}
+        </span>
       </div>
 
       <div className="fee-inputs">
         {numberInput('Số cũ', shown.prev, (v) => save({ prev: v }))}
         {numberInput('Số mới', shown.curr, (v) => save({ curr: v }))}
-        <label>
-          Ngày chốt
-          <input
-            className="note"
-            type="date"
-            value={shown.date}
-            onChange={(e) => e.target.value && save({ date: e.target.value })}
-          />
-        </label>
+        {!old && (
+          <label className="fee-date">
+            Ngày chốt
+            <input
+              className="note"
+              type="date"
+              value={shown.date}
+              onChange={(e) => e.target.value && save({ date: e.target.value })}
+            />
+          </label>
+        )}
       </div>
 
       {before !== null && shown.prev !== null && shown.prev !== before && (
@@ -240,7 +254,7 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
       {shown.prev !== null && shown.curr !== null && shown.curr < shown.prev && (
         <div className="msg bad">Số mới đang nhỏ hơn số cũ.</div>
       )}
-      {outdated && (
+      {outdated && !old && (
         <div className="fee-warn">
           Giá hoặc số người trong Cài đặt đã đổi.
           <button className="chip" onClick={() => save({})}>
@@ -249,7 +263,11 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
         </div>
       )}
 
-      {!bill && (
+      {old && shown.prev !== null && shown.curr !== null && shown.curr >= shown.prev && (
+        <div>Dùng {shown.curr - shown.prev} số.</div>
+      )}
+
+      {!bill && !old && (
         <div className="muted small">
           {shown.curr !== null && shown.prev === null
             ? 'Đã lưu số mới. Chưa có số cũ nên kỳ này chỉ làm mốc.'
@@ -293,7 +311,14 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
             <button className="chip big" onClick={() => void copy()}>
               Sao chép tin nhắn
             </button>
-            <button className="chip big" disabled={!left || paying !== undefined} onClick={() => setPaying(left)}>
+            <button
+              className="chip big"
+              disabled={!left || paying !== undefined}
+              onClick={() => {
+                setPaying(left)
+                setPayDate(defaultPayDate(month, today))
+              }}
+            >
               {paid && !left ? 'Đã thu đủ' : 'Đã thu'}
             </button>
           </div>
@@ -314,6 +339,16 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
                   onChange={(e) => setPaying(digits(e.target.value))}
                 />
               </label>
+              <label>
+                Ngày thu
+                <input
+                  className="note"
+                  type="date"
+                  value={payDate}
+                  onChange={(e) => e.target.value && setPayDate(e.target.value)}
+                />
+              </label>
+              <div className="fee-into">Tính vào tháng {periodLabel(payDate.slice(0, 7))}</div>
               <div className="row2">
                 <button type="button" className="chip big" onClick={() => setPaying(undefined)}>
                   Hủy
