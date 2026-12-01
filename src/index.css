@@ -89,12 +89,7 @@ table.grid { border-collapse: separate; border-spacing: 0; font-size: 12.5px; wi
 .row.kind.thu th.name, .row.kind.thu td { color: var(--thu); }
 .row.kind.chi th.name, .row.kind.chi td { color: var(--chi); }
 
-.row.balance th.name, .row.balance td {
-  position: sticky; bottom: 0; background: var(--card); font-weight: 700;
-  border-top: 2px solid var(--line); height: 42px;
-}
-.row.balance th.name { z-index: 5; }
-.row.balance td { z-index: 1; }
+.row.balance th.name, .row.balance td { background: var(--balance-bg); font-weight: 700; height: 40px; }
 .pos { color: var(--thu); }
 .neg { color: var(--chi); }
 
@@ -508,3 +503,23 @@ html { touch-action: manipulation; }
 .fee-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--chi); }
 .fee-pay { display: flex; flex-direction: column; gap: 8px; }
 .fee .chip:disabled { opacity: .45; }
+
+/* Bảng tháng: màu dòng giống trang BangThang (màu đặc để cột tên cố định không bị chữ chạy xuyên qua) */
+:root { --balance-bg: #cfe2f3; --total-thu-bg: #a8d5a2; --total-chi-bg: #f4b6a6; --sheet-thu-bg: #e6f4e3; --sheet-chi-bg: #fbe5df; --seg-bg: #fff2cc; }
+@media (prefers-color-scheme: dark) {
+  :root { --balance-bg: #16324a; --total-thu-bg: #1f4a22; --total-chi-bg: #5a2a1f; --sheet-thu-bg: #132b17; --sheet-chi-bg: #34201c; --seg-bg: #3a3014; }
+}
+.grid .row.total-thu th.name, .grid .row.total-thu td { background: var(--total-thu-bg); color: var(--text); }
+.grid .row.total-chi th.name, .grid .row.total-chi td { background: var(--total-chi-bg); color: var(--text); }
+.grid .row.sheet-thu th.name, .grid .row.sheet-thu td { background: var(--sheet-thu-bg); }
+.grid .row.sheet-chi th.name, .grid .row.sheet-chi td { background: var(--sheet-chi-bg); }
+.grid .row.group th.name { cursor: pointer; }
+.grid .row.sheet-seg th.name, .grid .row.sheet-seg td { background: var(--seg-bg); }
+.grid .row.sheet-util th.name, .grid .row.sheet-util td { background: var(--balance-bg); }
+.grid .row.spacer th.name, .grid .row.spacer td { height: 14px; }
+.grid .row.strong th.name, .grid .row.strong td { font-weight: 700; }
+
+.grid td.zero { opacity: 1; color: var(--muted); }
+.grid td.num.chi, .grid td.num.thu { color: var(--text); }
+.grid td.num.zero.chi, .grid td.num.zero.thu { color: var(--muted); }
+.grid th.name { width: 140px; min-width: 140px; max-width: 140px; white-space: normal; line-height: 1.25; }

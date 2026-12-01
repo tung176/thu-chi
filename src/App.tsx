@@ -411,8 +411,8 @@ export default function App() {
         )}
         {tab === 'table' && (
           <>
-            <p className="hint">Vuốt ngang để xem các tháng. Chạm tên nhóm để mở/gập, chạm một ô số để xem giao dịch.</p>
-            <MonthTable meter={meter} categories={categories} txns={viewTxns} months={months} currentMonth={thisMonth} />
+            <p className="hint">Tháng mới ở bên trái, vuốt để xem tháng cũ. Chạm tên nhóm để xem mục nhỏ, chạm ô số để xem giao dịch.</p>
+            <MonthTable meter={meter} categories={categories} txns={txns} months={months} currentMonth={thisMonth} />
           </>
         )}
         {tab === 'settings' && (

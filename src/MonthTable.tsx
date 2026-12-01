@@ -1,4 +1,5 @@
-﻿import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+﻿// Bảng tháng trình bày giống trang BangThang trên Google Sheet và chỉ cộng những khoản đã được gửi lên đó.
+import { Fragment, useMemo, useState } from 'react'
 import type { Category, Txn } from './types'
 import {
   buildTree,
@@ -14,7 +15,7 @@ import {
 import { monthLabel, TxnSheet, type Picked } from './TxnSheet'
 import { monthLoanStats } from './lib/overdraft'
 import { planOwedAt } from './lib/plan'
-import { SEGMENTS, UTILITY } from './lib/business'
+import { needsClassify, SEGMENTS, UTILITY } from './lib/business'
 import { laundryElecByMonth, type MeterRecord } from './lib/meter'
 
 interface Props {
@@ -25,37 +26,32 @@ interface Props {
   meter: MeterRecord[]
 }
 
-export function MonthTable({ categories, txns, months, currentMonth, meter }: Props) {
+export function MonthTable({ categories, txns: all, months: ascending, currentMonth, meter }: Props) {
+  // Khoản chưa phân loại chưa được gửi lên Sheet nên cũng chưa cộng ở đây.
+  const txns = useMemo(() => all.filter((t) => !needsClassify(t, categories)), [all, categories])
+  const waiting = all.length - txns.length
+  // Tháng mới nhất ở bên trái.
+  const months = useMemo(() => [...ascending].reverse(), [ascending])
   const laundry = useMemo(() => laundryElecByMonth(meter), [meter])
   const leaf = useMemo(() => sumByLeafMonth(txns), [txns])
   const thuTree = useMemo(() => buildTree(categories, 'thu'), [categories])
   const chiTree = useMemo(() => buildTree(categories, 'chi'), [categories])
-  // Mặc định mở sẵn mọi nhóm để thấy ngay từng mục bên trong.
-  const [closed, setClosed] = useState<Set<string>>(new Set())
+  // Mặc định gập: chỉ thấy nhóm lớn như trên Sheet. Chạm tên nhóm để xem mục nhỏ.
+  const [open, setOpen] = useState<Set<string>>(new Set())
   const [picked, setPicked] = useState<Picked | null>(null)
-  const scroller = useRef<HTMLDivElement>(null)
-  // 'all': hiện dòng có số ở bất kỳ tháng nào; 'last': chỉ dòng có số ở tháng mới nhất (cột bên phải).
-  const [scope, setScope] = useState<'all' | 'last'>('last')
   const od = categories.find((c) => c.overdraft)?.overdraft
   const plans = categories.filter((c) => c.plan)
 
-  // Mở lên là cuộn tới tháng hiện tại (bên phải), vẫn cuộn ngược được về các tháng trước.
-  useEffect(() => {
-    const el = scroller.current
-    if (el) el.scrollLeft = el.scrollWidth
-  }, [])
-
   const toggle = (id: string) =>
-    setClosed((s) => {
+    setOpen((s) => {
       const n = new Set(s)
       if (n.has(id)) n.delete(id)
       else n.add(id)
       return n
     })
 
-  // Mục không có số nào trong các tháng đang xem thì ẩn đi cho gọn.
-  const hasData = (node: RowNode) =>
-    (scope === 'last' ? months.slice(-1) : months).some((m) => nodeTotal(node, m, leaf) !== 0)
+  // Nhóm hay mục chưa từng có số thì không hiện.
+  const hasData = (node: RowNode) => months.some((m) => nodeTotal(node, m, leaf) !== 0)
   const shown = (nodes: RowNode[]) => nodes.filter(hasData)
 
   const cell = (key: string, value: number, onClick?: () => void, cls = '') => (
@@ -70,11 +66,12 @@ export function MonthTable({ categories, txns, months, currentMonth, meter }: Pr
 
   const renderNode = (node: RowNode, depth: number, kind: 'thu' | 'chi'): React.ReactNode => {
     const kids = shown(node.children)
-    const isGroup = kids.length > 0
-    const expanded = !closed.has(node.category.id)
+    // Chỉ có một mục con trùng tên nhóm thì mở ra cũng không thêm gì.
+    const isGroup = kids.length > 1 || (kids.length === 1 && kids[0].category.name !== node.category.name)
+    const expanded = open.has(node.category.id)
     return (
       <Fragment key={node.category.id}>
-        <tr className={`row depth${depth} ${isGroup ? 'group' : ''}`}>
+        <tr className={`row sheet-${kind} depth${depth} ${isGroup ? 'group' : ''}`}>
           <th
             className="name"
             style={{ paddingLeft: 10 + depth * 14 }}
@@ -110,8 +107,8 @@ export function MonthTable({ categories, txns, months, currentMonth, meter }: Pr
       {v === 0 ? '–' : `${v < 0 ? '−' : ''}${vnd(Math.abs(v))}`}
     </td>
   )
-  const section = (label: string) => (
-    <tr className="row kind">
+  const section = (label: string, cls = '') => (
+    <tr className={`row kind ${cls}`}>
       <th className="name">{label}</th>
       {months.map((m) => (
         <td key={m} className="num" />
@@ -119,8 +116,17 @@ export function MonthTable({ categories, txns, months, currentMonth, meter }: Pr
     </tr>
   )
 
+  const spacer = (
+    <tr className="row spacer">
+      <th className="name" />
+      {months.map((m) => (
+        <td key={m} />
+      ))}
+    </tr>
+  )
+
   const kindRow = (label: string, kind: 'thu' | 'chi', tree: RowNode[]) => (
-    <tr className={`row kind ${kind}`}>
+    <tr className={`row kind total-${kind}`}>
       <th className="name">{label}</th>
       {months.map((m) => (
         <td key={m} className="num">
@@ -132,15 +138,10 @@ export function MonthTable({ categories, txns, months, currentMonth, meter }: Pr
 
   return (
     <>
-      <div className="row2">
-        <button className={`chip big ${scope === 'last' ? 'sel' : ''}`} onClick={() => setScope('last')}>
-          Chỉ dòng có số ở tháng mới nhất
-        </button>
-        <button className={`chip big ${scope === 'all' ? 'sel' : ''}`} onClick={() => setScope('all')}>
-          Mọi dòng từng có số
-        </button>
-      </div>
-      <div className="scroller" ref={scroller}>
+      {waiting > 0 && (
+        <p className="hint chi">Còn {waiting} khoản chưa phân loại, chưa cộng vào bảng. Chọn mục ở tab Nhập.</p>
+      )}
+      <div className="scroller">
         <table className="grid">
           <thead>
             <tr>
@@ -154,11 +155,9 @@ export function MonthTable({ categories, txns, months, currentMonth, meter }: Pr
           </thead>
           <tbody>
             {kindRow('THU', 'thu', thuTree)}
-            {shown(thuTree).map((n) => renderNode(n, 0, 'thu'))}
             {kindRow('CHI', 'chi', chiTree)}
-            {shown(chiTree).map((n) => renderNode(n, 0, 'chi'))}
             <tr className="row balance">
-              <th className="name">Còn lại (Thu − Chi)</th>
+              <th className="name">CÒN LẠI (Thu − Chi)</th>
               {months.map((m) => {
                 const d = kindTotal(thuTree, m, leaf) - kindTotal(chiTree, m, leaf)
                 return (
@@ -169,7 +168,11 @@ export function MonthTable({ categories, txns, months, currentMonth, meter }: Pr
                 )
               })}
             </tr>
-            {section('LÃI TỪNG MẢNG (Thu − Chi; giặt là đã trừ điện tầng 1, điện nước còn lại chưa trừ)')}
+            {shown(thuTree).map((n) => renderNode(n, 0, 'thu'))}
+            {spacer}
+            {shown(chiTree).map((n) => renderNode(n, 0, 'chi'))}
+            {spacer}
+            {section('LÃI TỪNG MẢNG (Thu − Chi; giặt là đã trừ điện tầng 1)', 'sheet-seg')}
             {SEGMENTS.map((s) => (
               <tr className="row depth0" key={s.key}>
                 <th className="name">{s.name}</th>
@@ -183,7 +186,8 @@ export function MonthTable({ categories, txns, months, currentMonth, meter }: Pr
               <th className="name">Điện giặt là (tạm tính, tầng 1)</th>
               {months.map((m) => cell(m, laundry.get(m) ?? 0, undefined, 'chi'))}
             </tr>
-            {section('ĐIỆN NƯỚC CẢ TÒA NHÀ')}
+            {spacer}
+            {section('ĐIỆN NƯỚC CẢ TÒA NHÀ', 'sheet-util')}
             <tr className="row depth0">
               <th className="name">{UTILITY.thu.label}</th>
               {months.map((m) => cell(m, total(UTILITY.thu.ids, m), undefined, 'thu'))}
@@ -194,7 +198,7 @@ export function MonthTable({ categories, txns, months, currentMonth, meter }: Pr
                 {months.map((m) => cell(m, total(u.ids, m, u.without), undefined, 'chi'))}
               </tr>
             ))}
-            <tr className="row balance">
+            <tr className="row depth0 strong">
               <th className="name">Bạn phải bù (Chi − Thu)</th>
               {months.map((m) => {
                 const v = UTILITY.chi.reduce((s, u) => s + total(u.ids, m, u.without), 0) - total(UTILITY.thu.ids, m)

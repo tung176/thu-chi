@@ -143,10 +143,6 @@ export const CATEGORIES: Category[] = [
   // Biếu xén, quan hệ với cơ quan chức năng: đứng riêng, không thuộc mảng nào
   chi('chi-tiepkhach', 'Tiền tiếp chính quyền', null), // ✱
 
-  // Mục cũ gộp chung: không chọn được nữa, khoản cũ nằm ở đây phải chọn lại
-  chi('g-chi-kinhdoanh', 'Kinh doanh (số cũ, chưa tách)', null, { container: true }),
-  chi('chi-kd-khac', 'Chi phí kinh doanh khác', 'g-chi-kinhdoanh', { archived: true }),
-
   // 13. Tài chính, nợ
   chi('g-chi-taichinh', 'Tài chính, nợ', null, { container: true }),
   chi('chi-gopbd', 'Tiền trả góp / bảo dưỡng', 'g-chi-taichinh'), // ✱
@@ -156,6 +152,10 @@ export const CATEGORIES: Category[] = [
   chi('chi-the-woori', 'Thẻ Woori Bank', 'chi-thedao', { archived: true }),
   chi('chi-tranno', 'Trả nợ', 'g-chi-taichinh'),
   chi('chi-phinh', 'Phí ngân hàng, lãi', 'g-chi-taichinh'),
+
+  // Mục cũ gộp chung: không chọn được nữa, khoản cũ nằm ở đây phải chọn lại
+  chi('g-chi-kinhdoanh', 'Kinh doanh', null, { container: true }),
+  chi('chi-kd-khac', 'Chi phí kinh doanh khác', 'g-chi-kinhdoanh', { archived: true }),
 
   // 14. Chưa phân loại: chỗ tạm cho mục app tự tạo mà chưa biết xếp vào nhóm nào
   chi('chi-phatsinh', 'Chưa phân loại', null, { container: true }),
