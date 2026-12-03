@@ -654,3 +654,9 @@ html { touch-action: manipulation; }
 .nav.back { flex: none; }
 /* Màn con đã có tên ở đầu trang nên không lặp lại tiêu đề trong khung */
 .settings.set-fee .card > h2, .settings.set-privacy .card > h2 { display: none; }
+
+/* Nút Đã thu: xanh lá đặc, nổi bật */
+.chip.big.collect { background: var(--thu); border-color: var(--thu); color: #fff; font-weight: 700; font-size: 16px; box-shadow: 0 4px 12px color-mix(in srgb, var(--thu) 35%, transparent); }
+.chip.big.collect:disabled { background: var(--thu-bg); border-color: transparent; color: var(--thu); opacity: 1; box-shadow: none; }
+.fee-actions .chip.big:first-child { background: var(--card); font-weight: 600; }
+:root[data-theme='dark'] .chip.big.collect:not(:disabled) { color: #08210f; }

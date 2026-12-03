@@ -33,6 +33,8 @@ export interface MeterRecord {
   date: string
   /** Giá và số người ghi lại lúc chốt, để tháng cũ không đổi khi đổi giá. */
   persons: number
+  /** Tiền phòng của kỳ này (đồng). Chỉ lưu trên máy, không gửi lên Sheet. */
+  rent?: number
   kwhPrice: number
   waterPrice: number
   updatedAt: number
@@ -84,6 +86,16 @@ export const paidOf = (txns: Txn[], month: string, floor: number) =>
 
 export const paymentCategory = (floor: number) => `thu-dv-t${floor}`
 
+/** Tiền phòng thu cùng lúc: khoản thu mang mã `tp-` để biết đã thu bao nhiêu, kể cả sau khi khôi phục. */
+export const rentPrefix = (month: string, floor: number) => `tp-${month}-t${floor}-`
+
+export const paidRentOf = (txns: Txn[], month: string, floor: number) =>
+  txns
+    .filter((t) => !t.deleted && t.id.startsWith(rentPrefix(month, floor)))
+    .reduce((s, t) => s + t.amount, 0)
+
+export const rentCategory = (floor: number) => `thu-phong-t${floor}`
+
 // ---------- Tin nhắn thu tiền ----------
 
 const comma = (n: number) => new Intl.NumberFormat('en-US').format(n)
@@ -115,17 +127,19 @@ export interface MeterConfig {
   kwhPrice: number
   waterPrice: number
   persons: Record<number, number>
+  /** Tiền phòng mỗi tầng. Không ghi sẵn trong mã vì mã nguồn công khai: nhập trong Cài đặt. */
+  rent: Record<number, number>
   /** Số tài khoản, tên chủ, ngân hàng: chỉ dùng để ghép vào tin nhắn. */
   account: string
 }
 
 const K_CONFIG = 'thu-chi-dien-config'
-const DEFAULT_CONFIG: MeterConfig = { kwhPrice: 3500, waterPrice: 70000, persons: { 2: 3, 3: 2, 4: 2 }, account: '' }
+const DEFAULT_CONFIG: MeterConfig = { kwhPrice: 3500, waterPrice: 70000, persons: { 2: 3, 3: 2, 4: 2 }, rent: {}, account: '' }
 
 export function getMeterConfig(): MeterConfig {
   try {
     const c = JSON.parse(localStorage.getItem(K_CONFIG) || '{}') as Partial<MeterConfig>
-    return { ...DEFAULT_CONFIG, ...c, persons: { ...DEFAULT_CONFIG.persons, ...c.persons } }
+    return { ...DEFAULT_CONFIG, ...c, persons: { ...DEFAULT_CONFIG.persons, ...c.persons }, rent: { ...c.rent } }
   } catch {
     return DEFAULT_CONFIG
   }

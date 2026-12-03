@@ -13,9 +13,12 @@ import {
   messageOf,
   meterId,
   paidOf,
+  paidRentOf,
   paymentCategory,
   paymentPrefix,
   periodLabel,
+  rentCategory,
+  rentPrefix,
   TENANT_FLOORS,
   type MeterConfig,
   type MeterRecord,
@@ -50,8 +53,10 @@ export function ServiceFee({ records, txns, today, onSave, onAdd, onOpenSettings
       const r = find(month, floor)
       const b = r && billOf(r)
       if (!b) return s
-      const paid = paidOf(txns, month, floor)
-      return { due: s.due + b.total, paid: s.paid + paid, left: s.left + Math.max(0, b.total - paid), count: s.count + 1 }
+      const rent = r.rent ?? config.rent[floor] ?? 0
+      const paid = paidOf(txns, month, floor) + paidRentOf(txns, month, floor)
+      const due = b.total + rent
+      return { due: s.due + due, paid: s.paid + paid, left: s.left + Math.max(0, due - paid), count: s.count + 1 }
     },
     { due: 0, paid: 0, left: 0, count: 0 },
   )
@@ -128,7 +133,9 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
   const laundry = floor === LAUNDRY_FLOOR
   const persons = laundry ? 0 : config.persons[floor]
   const [copied, setCopied] = useState('')
-  const [paying, setPaying] = useState<number | null | undefined>(undefined)
+  const [paying, setPaying] = useState(false)
+  const [payRent, setPayRent] = useState<number | null>(null)
+  const [payServ, setPayServ] = useState<number | null>(null)
   const [payDate, setPayDate] = useState('')
   const old = isHistory(month)
 
@@ -148,30 +155,37 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
   const shown = { ...current, prev: current.prev ?? before }
   const bill = billOf(shown)
   const paid = paidOf(txns, month, floor)
+  const paidRent = paidRentOf(txns, month, floor)
+  const rentFromSettings = laundry ? 0 : (config.rent[floor] ?? 0)
+  const rent = laundry ? 0 : (record?.rent ?? rentFromSettings)
   const left = bill ? Math.max(0, bill.total - paid) : 0
+  const leftRent = Math.max(0, rent - paidRent)
 
   const priceNow = { persons, kwhPrice: config.kwhPrice, waterPrice: config.waterPrice }
   // Sửa số thì lấy giá hiện tại; đã thu tiền rồi thì giữ giá đã dùng để tính.
   const save = (patch: Partial<MeterRecord>) =>
-    onSave({ ...shown, ...(paid ? {} : priceNow), ...patch, updatedAt: Date.now() })
+    onSave({ ...shown, ...(laundry ? {} : { rent }), ...(paid ? {} : priceNow), ...patch, updatedAt: Date.now() })
   const outdated =
     !!record &&
     !paid &&
     (record.kwhPrice !== config.kwhPrice ||
       (!laundry && (record.waterPrice !== config.waterPrice || record.persons !== persons)))
 
-  // Khoản phí dịch vụ ghi tay trong tháng thu, để khỏi ghi hai lần.
+  // Khoản ghi tay trong tháng thu, để khỏi ghi hai lần.
   const collectMonth = addMonths(month, 1)
-  const manual = txns
-    .filter(
-      (t) =>
-        !t.deleted &&
-        !t.summary &&
-        t.categoryId === paymentCategory(floor) &&
-        t.date.slice(0, 7) === collectMonth &&
-        !t.id.startsWith('dv-'),
-    )
-    .reduce((s, t) => s + t.amount, 0)
+  const manualOf = (category: string, prefix: string) =>
+    txns
+      .filter(
+        (t) =>
+          !t.deleted &&
+          !t.summary &&
+          t.categoryId === category &&
+          t.date.slice(0, 7) === collectMonth &&
+          !t.id.startsWith(prefix),
+      )
+      .reduce((s, t) => s + t.amount, 0)
+  const manual = manualOf(paymentCategory(floor), 'dv-')
+  const manualRent = rent > 0 ? manualOf(rentCategory(floor), 'tp-') : 0
 
   const message = laundry ? '' : messageOf(shown, config.account)
   const copy = async () => {
@@ -184,20 +198,18 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
   }
 
   const pay = () => {
-    if (!paying) return
+    if (!payRent && !payServ) return
     const now = new Date()
-    onAdd({
-      id: paymentPrefix(month, floor) + crypto.randomUUID().slice(0, 8),
-      date: payDate,
-      time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
-      amount: paying,
-      categoryId: paymentCategory(floor),
-      note: `Phí dịch vụ tầng ${floor} tháng ${periodLabel(month)}`,
-      updatedAt: Date.now(),
-    })
-    // Giữ nguyên số đã tính khi khách đã trả.
-    if (record) onSave({ ...record, prev: shown.prev, updatedAt: Date.now() })
-    setPaying(undefined)
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    const add = (prefix: string, amount: number | null, categoryId: string, note: string) => {
+      if (!amount) return
+      onAdd({ id: prefix + crypto.randomUUID().slice(0, 8), date: payDate, time, amount, categoryId, note, updatedAt: Date.now() })
+    }
+    add(paymentPrefix(month, floor), payServ, paymentCategory(floor), `Phí dịch vụ tầng ${floor} tháng ${periodLabel(month)}`)
+    add(rentPrefix(month, floor), payRent, rentCategory(floor), `Tiền phòng tầng ${floor} tháng ${periodLabel(collectMonth)}`)
+    // Giữ nguyên số và tiền phòng đã tính khi khách đã trả.
+    onSave({ ...shown, rent, ...(record ? {} : priceNow), updatedAt: Date.now() })
+    setPaying(false)
   }
 
   const numberInput = (label: string, value: number | null, onValue: (v: number | null) => void) => (
@@ -230,6 +242,22 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
       <div className="fee-inputs">
         {numberInput('Số cũ', shown.prev, (v) => save({ prev: v }))}
         {numberInput('Số mới', shown.curr, (v) => save({ curr: v }))}
+        {!old && !laundry && (
+          <label className="fee-date fee-rent">
+            Tiền phòng
+            <input
+              className="note"
+              inputMode="numeric"
+              placeholder="Nhập tiền phòng"
+              value={rent ? vnd(rent) : ''}
+              onChange={(e) => {
+                setCopied('')
+                save({ rent: digits(e.target.value) ?? 0 })
+              }}
+              autoComplete="off"
+            />
+          </label>
+        )}
         {!old && (
           <label className="fee-date">
             Ngày chốt
@@ -253,6 +281,14 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
       )}
       {shown.prev !== null && shown.curr !== null && shown.curr < shown.prev && (
         <div className="msg bad">Số mới đang nhỏ hơn số cũ.</div>
+      )}
+      {!old && !laundry && !paidRent && rentFromSettings > 0 && rent !== rentFromSettings && (
+        <div className="fee-warn">
+          Tiền phòng trong Cài đặt là {vnd(rentFromSettings)}.
+          <button className="chip" onClick={() => save({ rent: rentFromSettings })}>
+            Lấy số này
+          </button>
+        </div>
       )}
       {outdated && !old && (
         <div className="fee-warn">
@@ -291,14 +327,20 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
         <>
           <div>
             Dùng {bill.used} số. Điện {vnd(bill.elec)}. Nước {vnd(bill.water)}.
+            {rent > 0 && ` Tiền phòng ${vnd(rent)}.`}
           </div>
-          <div className="fee-sum">Tổng {vnd(bill.total)}</div>
+          <div className="fee-sum">Cần thu {vnd(bill.total + rent)}</div>
           <pre className="fee-msg">{message}</pre>
           {copied && <div className="msg ok">{copied}</div>}
-          {paid > 0 && (
-            <div className={left ? 'chi' : 'thu'}>
-              Đã thu {vnd(paid)}
-              {left ? `, còn thiếu ${vnd(left)}` : paid > bill.total ? `, dư ${vnd(paid - bill.total)}` : ', đủ'}
+          {paid + paidRent > 0 && (
+            <div className={left + leftRent ? 'chi' : 'thu'}>
+              Đã thu {vnd(paid + paidRent)}
+              {rent > 0 ? ` (phòng ${vnd(paidRent)}, điện nước ${vnd(paid)})` : ''}
+              {left + leftRent
+                ? `, còn thiếu ${vnd(left + leftRent)}`
+                : paid + paidRent > bill.total + rent
+                  ? `, dư ${vnd(paid + paidRent - bill.total - rent)}`
+                  : ', đủ'}
             </div>
           )}
           {manual > 0 && (
@@ -307,22 +349,30 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
               ghi hai lần.
             </div>
           )}
-          <div className="row2">
+          {manualRent > 0 && (
+            <div className="fee-warn">
+              Tháng {periodLabel(collectMonth)} đã có {vnd(manualRent)} tiền phòng tầng {floor} ghi tay. Kiểm tra để
+              không ghi hai lần.
+            </div>
+          )}
+          <div className="row2 fee-actions">
             <button className="chip big" onClick={() => void copy()}>
               Sao chép tin nhắn
             </button>
             <button
-              className="chip big"
-              disabled={!left || paying !== undefined}
+              className="chip big collect"
+              disabled={!(left + leftRent) || paying}
               onClick={() => {
-                setPaying(left)
+                setPaying(true)
+                setPayRent(leftRent || null)
+                setPayServ(left || null)
                 setPayDate(defaultPayDate(month, today))
               }}
             >
-              {paid && !left ? 'Đã thu đủ' : 'Đã thu'}
+              {paid + paidRent && !(left + leftRent) ? '✓ Đã thu đủ' : 'Đã thu'}
             </button>
           </div>
-          {paying !== undefined && (
+          {paying && (
             <form
               className="fee-pay"
               onSubmit={(e) => {
@@ -330,15 +380,27 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
                 pay()
               }}
             >
+              {rent > 0 && (
+                <label>
+                  Tiền phòng khách trả
+                  <input
+                    className="note"
+                    inputMode="numeric"
+                    value={payRent === null ? '' : vnd(payRent)}
+                    onChange={(e) => setPayRent(digits(e.target.value))}
+                  />
+                </label>
+              )}
               <label>
-                Số tiền khách trả
+                Điện nước khách trả
                 <input
                   className="note"
                   inputMode="numeric"
-                  value={paying === null ? '' : vnd(paying)}
-                  onChange={(e) => setPaying(digits(e.target.value))}
+                  value={payServ === null ? '' : vnd(payServ)}
+                  onChange={(e) => setPayServ(digits(e.target.value))}
                 />
               </label>
+              <div className="fee-sum">Tổng {vnd((payRent ?? 0) + (payServ ?? 0))}</div>
               <label>
                 Ngày thu
                 <input
@@ -350,10 +412,10 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
               </label>
               <div className="fee-into">Tính vào tháng {periodLabel(payDate.slice(0, 7))}</div>
               <div className="row2">
-                <button type="button" className="chip big" onClick={() => setPaying(undefined)}>
+                <button type="button" className="chip big" onClick={() => setPaying(false)}>
                   Hủy
                 </button>
-                <button type="submit" className="chip big sel" disabled={!paying}>
+                <button type="submit" className="chip big collect" disabled={!payRent && !payServ}>
                   Ghi khoản thu
                 </button>
               </div>

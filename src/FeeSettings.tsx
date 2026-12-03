@@ -41,6 +41,13 @@ export function FeeSettings() {
           )}
         </div>
       ))}
+      {TENANT_FLOORS.map((f) => (
+        <div key={f}>
+          {field(`Tiền phòng tầng ${f} (đ)`, c.rent[f] ? vnd(c.rent[f]) : '', (v) =>
+            change({ ...c, rent: { ...c.rent, [f]: digits(v) } }),
+          )}
+        </div>
+      ))}
       <label className="field">
         Tài khoản nhận tiền (số, tên, ngân hàng)
         <textarea
@@ -54,7 +61,7 @@ export function FeeSettings() {
         />
       </label>
       <p className="muted small">
-        {failed ? 'Trình duyệt không cho lưu.' : 'Tự lưu khi bạn gõ. Tài khoản chỉ lưu trên máy này.'}
+        {failed ? 'Trình duyệt không cho lưu.' : 'Tự lưu khi bạn gõ. Tiền phòng và tài khoản chỉ lưu trên máy này.'}
       </p>
     </section>
   )
