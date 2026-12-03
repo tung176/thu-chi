@@ -325,11 +325,28 @@ function FloorCard({ month, floor, record, before, config, txns, today, onSave, 
 
       {bill && !laundry && (
         <>
-          <div>
-            Dùng {bill.used} số. Điện {vnd(bill.elec)}. Nước {vnd(bill.water)}.
-            {rent > 0 && ` Tiền phòng ${vnd(rent)}.`}
-          </div>
-          <div className="fee-sum">Cần thu {vnd(bill.total + rent)}</div>
+          <dl className="fee-lines">
+            <div>
+              <dt>Tiền phòng =</dt>
+              <dd>{vnd(rent)}</dd>
+            </div>
+            <div>
+              <dt>
+                Tiền điện =<small> {bill.used} số</small>
+              </dt>
+              <dd>{vnd(bill.elec)}</dd>
+            </div>
+            <div>
+              <dt>
+                Tiền nước =<small> {shown.persons} người</small>
+              </dt>
+              <dd>{vnd(bill.water)}</dd>
+            </div>
+            <div className="fee-total-line">
+              <dt>Tổng tiền =</dt>
+              <dd>{vnd(bill.total + rent)}</dd>
+            </div>
+          </dl>
           <pre className="fee-msg">{message}</pre>
           {copied && <div className="msg ok">{copied}</div>}
           {paid + paidRent > 0 && (

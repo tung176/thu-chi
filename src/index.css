@@ -660,3 +660,13 @@ html { touch-action: manipulation; }
 .chip.big.collect:disabled { background: var(--thu-bg); border-color: transparent; color: var(--thu); opacity: 1; box-shadow: none; }
 .fee-actions .chip.big:first-child { background: var(--card); font-weight: 600; }
 :root[data-theme='dark'] .chip.big.collect:not(:disabled) { color: #08210f; }
+
+/* Mỗi tầng: tiền phòng, tiền điện, tiền nước, tổng tiền theo từng dòng */
+.fee-lines { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.fee-lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; }
+.fee-lines dt { color: var(--muted); }
+.fee-lines dt small { font-size: 12px; }
+.fee-lines dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fee-lines .fee-total-line { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.fee-lines .fee-total-line dt { color: var(--text); font-weight: 700; }
+.fee-lines .fee-total-line dd { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
