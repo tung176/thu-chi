@@ -389,6 +389,7 @@ export default function App() {
             thisMonth={thisMonth}
             today={todayStr}
             onUpdate={updateTxn}
+            onAddCategory={addCategory}
           />
         )}
         {tab === 'fee' && (

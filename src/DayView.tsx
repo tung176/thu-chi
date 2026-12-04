@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { Category, Txn } from './types'
 import { vnd } from './lib/aggregate'
-import { pathOf } from './lib/entry'
+import { pathOf, rankByUse, selectable } from './lib/entry'
+import { isUnnamed } from './lib/business'
+import { CategorySheet } from './CategorySheet'
 
 interface Props {
   categories: Category[]
@@ -15,6 +17,7 @@ interface Props {
   /** Hôm nay (YYYY-MM-DD). */
   today: string
   onUpdate: (t: Txn) => void
+  onAddCategory: (c: Category) => void
 }
 
 const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
@@ -34,7 +37,7 @@ interface Day {
 }
 
 /** Mỗi ngày thu chi bao nhiêu. Chỉ tính khoản ghi theo từng ngày; số tổng hợp tháng (từ file Sheet cũ) không có ngày thật nên không đưa vào đây. */
-export function DayView({ categories, txns, realTxns, months, thisMonth, today, onUpdate }: Props) {
+export function DayView({ categories, txns, realTxns, months, thisMonth, today, onUpdate, onAddCategory }: Props) {
   const real = useMemo(() => txns.filter((t) => !t.summary), [txns])
   const initial = useMemo(() => {
     const withData = real.map((t) => t.date.slice(0, 7)).filter((m) => m <= thisMonth).sort()
@@ -46,6 +49,21 @@ export function DayView({ categories, txns, realTxns, months, thisMonth, today, 
   const [edit, setEdit] = useState<{ id: string; date: string } | null>(null)
   const [movedMsg, setMovedMsg] = useState('')
   const editable = useMemo(() => new Set(realTxns.map((t) => t.id)), [realTxns])
+  const [recat, setRecat] = useState<string | null>(null)
+  const recatTxn = recat ? realTxns.find((x) => x.id === recat) : undefined
+  const recatKind = categories.find((c) => c.id === recatTxn?.categoryId)?.kind ?? 'chi'
+  const recatCats = useMemo(
+    () => rankByUse(selectable(categories, recatKind), realTxns).filter((c) => !isUnnamed(c, categories)),
+    [categories, recatKind, realTxns],
+  )
+  const pickCategory = (c: Category) => {
+    const t = recatTxn
+    setRecat(null)
+    setEdit(null)
+    if (!t || c.id === t.categoryId) return
+    onUpdate({ ...t, categoryId: c.id, updatedAt: Date.now() })
+    setMovedMsg(`Đã đổi sang ${pathOf(c, categories)}`)
+  }
 
   const saveDate = (id: string) => {
     const t = realTxns.find((x) => x.id === id)
@@ -196,6 +214,9 @@ export function DayView({ categories, txns, realTxns, months, thisMonth, today, 
                             <button className="chip sel" disabled={!edit.date} onClick={() => saveDate(t.id)}>
                               Đổi ngày
                             </button>
+                            <button className="chip" onClick={() => setRecat(t.id)}>
+                              Đổi danh mục
+                            </button>
                             <button className="chip" onClick={() => setEdit(null)}>
                               Hủy
                             </button>
@@ -210,6 +231,24 @@ export function DayView({ categories, txns, realTxns, months, thisMonth, today, 
           )
         })}
       </ul>
+
+      {recatTxn && (
+        <CategorySheet
+          title={`Đổi danh mục ${recatKind === 'chi' ? 'chi' : 'thu'}`}
+          cats={recatCats}
+          categories={categories}
+          current={recatTxn.categoryId}
+          onClose={() => setRecat(null)}
+          closeOnBackdrop
+          onPick={pickCategory}
+          kind={recatKind}
+          onCreate={(c, g) => {
+            if (g) onAddCategory(g)
+            onAddCategory(c)
+            pickCategory(c)
+          }}
+        />
+      )}
     </div>
   )
 }
