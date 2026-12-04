@@ -20,6 +20,8 @@ import {
   type Overrides,
 } from './lib/catOverride'
 import { CategoryMenu } from './CategoryMenu'
+import { Bell } from './Bell'
+import { dueReminders, loadRead, saveRead } from './lib/reminders'
 import { delCategory, loadCategories, loadTxns, putMany, putTxn, replaceSummary } from './lib/db'
 import {
   autoSyncOn,
@@ -75,6 +77,13 @@ export default function App() {
   const [menuId, setMenuId] = useState<string | null>(null)
   const categories = useMemo(() => applyOverrides(baseCategories, overrides), [baseCategories, overrides])
   const merged = useMemo(() => mergeMap(overrides), [overrides])
+  // Chuông nhắc: tính lại mỗi phút để đúng 12:00 ngày mùng 1 thì hiện.
+  const [clock, setClock] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setClock(new Date()), 60000)
+    return () => clearInterval(t)
+  }, [])
+  const [read, setRead] = useState<string[]>(() => loadRead())
   const changeOverride = (id: string, patch: Partial<CatOverride> | null) => {
     setOverrides((cur) => {
       const next = patchOverrides(cur, id, patch)
@@ -83,6 +92,10 @@ export default function App() {
     })
   }
   const [txns, setTxns] = useState<Txn[] | null>(null)
+  const reminders = useMemo(
+    () => dueReminders(categories, applyMerge(txns ?? [], merged), clock),
+    [categories, txns, merged, clock],
+  )
   const [started, setStarted] = useState(false)
   const [error, setError] = useState('')
   const [meter, setMeter] = useState<MeterRecord[]>([])
@@ -393,6 +406,15 @@ export default function App() {
             {syncLabel}
           </button>
         )}
+        <Bell
+          reminders={reminders}
+          read={read}
+          onRead={(keys) => {
+            setRead(keys)
+            saveRead(keys)
+          }}
+          onOpen={() => setTab('entry')}
+        />
       </header>
       <main className="main">
         {tab === 'entry' && (
