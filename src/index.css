@@ -431,7 +431,15 @@ html { touch-action: manipulation; }
 .entry.fit .when-pick .chip { padding: 4px 8px; }
 
 /* Theo ngày: chạm một khoản để đổi ngày */
-.day-items li.tap { cursor: pointer; flex-wrap: wrap; }
+.day-items li.tap { cursor: pointer; flex-wrap: wrap; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pop-back { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px; }
+.pop { width: 100%; max-width: 340px; background: var(--card); border-radius: 16px; overflow: hidden; }
+.pop-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.pop-item { display: block; width: 100%; text-align: left; padding: 14px 16px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font-size: 16px; }
+.pop-item:first-of-type { border-top: 0; }
+.pop-item.muted { color: var(--muted); }
+.pop-date { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; }
+.pop-date input { flex-basis: 100%; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
 .di-edit { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .di-edit input { flex: 1; min-width: 130px; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
 

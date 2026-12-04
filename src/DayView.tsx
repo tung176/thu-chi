@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Category, Txn } from './types'
 import { vnd } from './lib/aggregate'
 import { pathOf, rankByUse, selectable } from './lib/entry'
@@ -46,8 +46,26 @@ export function DayView({ categories, txns, realTxns, months, thisMonth, today, 
 
   const [month, setMonth] = useState(initial)
   const [open, setOpen] = useState<string | null>(null)
-  const [edit, setEdit] = useState<{ id: string; date: string } | null>(null)
+  const [edit, setEdit] = useState<{ id: string; date: string; step: 'menu' | 'date' } | null>(null)
   const [movedMsg, setMovedMsg] = useState('')
+  const press = useRef<{ timer: number; x: number; y: number } | null>(null)
+  const cancelPress = () => {
+    if (press.current) window.clearTimeout(press.current.timer)
+    press.current = null
+  }
+  const startPress = (e: React.PointerEvent, t: Txn) => {
+    cancelPress()
+    const timer = window.setTimeout(() => {
+      press.current = null
+      setMovedMsg('')
+      setEdit({ id: t.id, date: t.date, step: 'menu' })
+    }, 500)
+    press.current = { timer, x: e.clientX, y: e.clientY }
+  }
+  const movePress = (e: React.PointerEvent) => {
+    const p = press.current
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress()
+  }
   const editable = useMemo(() => new Set(realTxns.map((t) => t.id)), [realTxns])
   const [recat, setRecat] = useState<string | null>(null)
   const recatTxn = recat ? realTxns.find((x) => x.id === recat) : undefined
@@ -186,11 +204,12 @@ export function DayView({ categories, txns, realTxns, months, thisMonth, today, 
                       <li
                         key={t.id}
                         className={editable.has(t.id) ? 'tap' : undefined}
-                        onClick={() => {
-                          if (!editable.has(t.id) || edit?.id === t.id) return
-                          setMovedMsg('')
-                          setEdit({ id: t.id, date: t.date })
-                        }}
+                        onPointerDown={editable.has(t.id) ? (e) => startPress(e, t) : undefined}
+                        onPointerMove={movePress}
+                        onPointerUp={cancelPress}
+                        onPointerCancel={cancelPress}
+                        onPointerLeave={cancelPress}
+                        onContextMenu={editable.has(t.id) ? (e) => e.preventDefault() : undefined}
                       >
                         <div className="di-main">
                           <div>{t.note || (cat ? pathOf(cat, categories) : t.categoryId)}</div>
@@ -203,25 +222,6 @@ export function DayView({ categories, txns, realTxns, months, thisMonth, today, 
                           {isThu ? '+' : '−'}
                           {vnd(t.amount)}
                         </div>
-                        {edit?.id === t.id && (
-                          <div className="di-edit" onClick={(e) => e.stopPropagation()}>
-                            <input
-                              type="date"
-                              aria-label="Ngày của khoản này"
-                              value={edit.date}
-                              onChange={(e) => setEdit({ id: t.id, date: e.target.value })}
-                            />
-                            <button className="chip sel" disabled={!edit.date} onClick={() => saveDate(t.id)}>
-                              Đổi ngày
-                            </button>
-                            <button className="chip" onClick={() => setRecat(t.id)}>
-                              Đổi danh mục
-                            </button>
-                            <button className="chip" onClick={() => setEdit(null)}>
-                              Hủy
-                            </button>
-                          </div>
-                        )}
                       </li>
                     )
                   })}
@@ -231,6 +231,53 @@ export function DayView({ categories, txns, realTxns, months, thisMonth, today, 
           )
         })}
       </ul>
+
+      {edit && !recat && (() => {
+        const t = realTxns.find((x) => x.id === edit.id)
+        if (!t) return null
+        const cat = categories.find((c) => c.id === t.categoryId)
+        return (
+          <div className="pop-back" onClick={() => setEdit(null)}>
+            <div className="pop" role="dialog" aria-label="Sửa khoản" onClick={(e) => e.stopPropagation()}>
+              <div className="pop-head">
+                <div>{t.note || (cat ? pathOf(cat, categories) : t.categoryId)}</div>
+                <div className="muted di-sub">
+                  {cat?.kind === 'thu' ? '+' : '−'}
+                  {vnd(t.amount)} · {cat ? pathOf(cat, categories) : t.categoryId}
+                </div>
+              </div>
+              {edit.step === 'menu' ? (
+                <>
+                  <button className="pop-item" onClick={() => setRecat(t.id)}>
+                    Đổi danh mục
+                  </button>
+                  <button className="pop-item" onClick={() => setEdit({ ...edit, step: 'date' })}>
+                    Đổi ngày
+                  </button>
+                  <button className="pop-item muted" onClick={() => setEdit(null)}>
+                    Hủy
+                  </button>
+                </>
+              ) : (
+                <div className="pop-date">
+                  <input
+                    type="date"
+                    aria-label="Ngày của khoản này"
+                    value={edit.date}
+                    onChange={(e) => setEdit({ ...edit, date: e.target.value })}
+                  />
+                  <button className="chip sel" disabled={!edit.date} onClick={() => saveDate(t.id)}>
+                    Đổi ngày
+                  </button>
+                  <button className="chip" onClick={() => setEdit(null)}>
+                    Hủy
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })()}
 
       {recatTxn && (
         <CategorySheet
