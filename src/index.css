@@ -439,6 +439,8 @@ html { touch-action: manipulation; }
 .pop-item:first-of-type { border-top: 0; }
 .pop-item.muted { color: var(--muted); }
 .pop-date { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; }
+.pressable { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.swatch { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--line); padding: 0; }
 .pop-date input { flex-basis: 100%; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
 .di-edit { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .di-edit input { flex: 1; min-width: 130px; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }

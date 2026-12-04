@@ -9,6 +9,17 @@ import { TabIcon } from './TabIcon'
 import { SECTION_TITLES, type SettingsSection } from './lib/settings'
 import { loadMeter, putMeter, type MeterRecord } from './lib/meter'
 import { CATEGORIES, mergeCategories } from './data/categories'
+import {
+  applyMerge,
+  applyOverrides,
+  loadOverrides,
+  mergeMap,
+  patchOverrides,
+  saveOverrides,
+  type CatOverride,
+  type Overrides,
+} from './lib/catOverride'
+import { CategoryMenu } from './CategoryMenu'
 import { delCategory, loadCategories, loadTxns, putMany, putTxn, replaceSummary } from './lib/db'
 import {
   autoSyncOn,
@@ -58,7 +69,19 @@ export default function App() {
     setSection(s)
     setTab('settings')
   }
-  const [categories, setCategories] = useState<Category[]>(CATEGORIES)
+  const [baseCategories, setCategories] = useState<Category[]>(CATEGORIES)
+  // Thay đổi danh mục của người dùng: chỉ áp lúc hiển thị, không đụng giao dịch và không đồng bộ lên Sheet.
+  const [overrides, setOverrides] = useState<Overrides>(() => loadOverrides())
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const categories = useMemo(() => applyOverrides(baseCategories, overrides), [baseCategories, overrides])
+  const merged = useMemo(() => mergeMap(overrides), [overrides])
+  const changeOverride = (id: string, patch: Partial<CatOverride> | null) => {
+    setOverrides((cur) => {
+      const next = patchOverrides(cur, id, patch)
+      saveOverrides(next)
+      return next
+    })
+  }
   const [txns, setTxns] = useState<Txn[] | null>(null)
   const [started, setStarted] = useState(false)
   const [error, setError] = useState('')
@@ -310,7 +333,10 @@ export default function App() {
   }, [txns])
 
   // Số liệu để xem: thêm vay/trả thấu chi và kỳ trả góp đến hạn (không lưu, không đồng bộ).
-  const viewTxns = useMemo(() => withDerived(categories, txns ?? [], thisMonth), [categories, txns])
+  const viewTxns = useMemo(
+    () => applyMerge(withDerived(categories, txns ?? [], thisMonth), merged),
+    [categories, txns, merged],
+  )
 
   if (txns === null) return <div className="app"><p className="hint">Đang tải…</p></div>
 
@@ -415,12 +441,14 @@ export default function App() {
             onAdd={addTxn}
             onAddCategory={addCategory}
             onRemoveCategory={removeCategory}
+            colorOf={(id) => overrides[id]?.color}
+            onMenu={setMenuId}
           />
         )}
         {tab === 'table' && (
           <>
             <p className="hint">Tháng mới ở bên trái, vuốt để xem tháng cũ. Chạm tên nhóm để xem mục nhỏ, chạm ô số để xem giao dịch.</p>
-            <MonthTable meter={meter} categories={categories} txns={txns} months={months} currentMonth={thisMonth} />
+            <MonthTable meter={meter} categories={baseCategories} txns={txns} months={months} currentMonth={thisMonth} />
           </>
         )}
         {tab === 'settings' && (
@@ -460,6 +488,17 @@ export default function App() {
           Cài đặt
         </button>
       </nav>
+      {menuId && (
+        <CategoryMenu
+          key={menuId}
+          id={menuId}
+          categories={categories}
+          base={baseCategories}
+          overrides={overrides}
+          onChange={changeOverride}
+          onClose={() => setMenuId(null)}
+        />
+      )}
     </div>
   )
 }

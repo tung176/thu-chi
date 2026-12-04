@@ -6,6 +6,7 @@ import { buildTree, leafIds, nodeTotal, sumIds, vnd } from './lib/aggregate'
 import { pathOf } from './lib/entry'
 import { groupLook } from './lib/groupLook'
 import { TxnSheet, type Picked } from './TxnSheet'
+import { Press } from './Press'
 
 interface Props {
   categories: Category[]
@@ -14,6 +15,10 @@ interface Props {
   leaf: Map<string, number>
   /** Số tiền kỳ trả góp đến hạn chưa ghi: có ở đây nhưng không có trong Bảng tháng. */
   dueExtra: number
+  /** Màu do người dùng chọn cho nhóm lớn. */
+  colorOf?: (id: string) => string | undefined
+  /** Giữ một dòng danh mục: mở bảng thao tác của danh mục đó. */
+  onMenu?: (id: string) => void
 }
 
 interface Slice {
@@ -70,7 +75,7 @@ function Icon({ d }: { d: string }) {
   )
 }
 
-export function CategoryChart({ categories, txns, period, leaf, dueExtra }: Props) {
+export function CategoryChart({ categories, txns, period, leaf, dueExtra, colorOf, onMenu }: Props) {
   const [kind, setKind] = useState<Kind>('chi')
   const [detail, setDetail] = useState<Slice | null>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
@@ -86,12 +91,16 @@ export function CategoryChart({ categories, txns, period, leaf, dueExtra }: Prop
     .filter((g) => g.value > 0)
     .sort((a, b) => b.value - a.value)
   const total = found.reduce((s, g) => s + g.value, 0)
-  const slices: Slice[] = found.map((g, i) => ({
-    ...g,
-    ...groupLook(g.id, i),
-    share: (g.value / total) * 100,
-    start: (found.slice(0, i).reduce((s, x) => s + x.value, 0) / total) * 100,
-  }))
+  const slices: Slice[] = found.map((g, i) => {
+    const look = groupLook(g.id, i)
+    return {
+      ...g,
+      ...look,
+      color: colorOf?.(g.id) ?? look.color,
+      share: (g.value / total) * 100,
+      start: (found.slice(0, i).reduce((s, x) => s + x.value, 0) / total) * 100,
+    }
+  })
   const title = kind === 'chi' ? 'Chi tiêu' : 'Thu nhập'
 
   const rows = detail
@@ -171,7 +180,7 @@ export function CategoryChart({ categories, txns, period, leaf, dueExtra }: Prop
 
           <ul className="cat-rows">
             {slices.map((s) => (
-              <li key={s.id}>
+              <Press as="li" key={s.id} onLong={() => onMenu?.(s.id)}>
                 <button onClick={() => setDetail(s)}>
                   <span className="cat-ico" style={{ background: s.color }}>
                     <Icon d={s.icon} />
@@ -190,7 +199,7 @@ export function CategoryChart({ categories, txns, period, leaf, dueExtra }: Prop
                     ›
                   </span>
                 </button>
-              </li>
+              </Press>
             ))}
           </ul>
         </>
@@ -219,14 +228,16 @@ export function CategoryChart({ categories, txns, period, leaf, dueExtra }: Prop
             </div>
             <ul className="txn-list">
               {rows.map((r) => (
-                <li
+                <Press
+                  as="li"
                   key={r.id}
                   className="pick"
+                  onLong={() => onMenu?.(r.id)}
                   onClick={() => setPicked({ title: r.label, months: period, ids: [r.id] })}
                 >
                   <div className="t-main">{r.label}</div>
                   <div className="t-amt">{vnd(r.amount)}</div>
-                </li>
+                </Press>
               ))}
             </ul>
           </div>

@@ -23,6 +23,8 @@ interface Props {
   onAdd: (t: Txn) => void
   onAddCategory: (c: Category) => void
   onRemoveCategory: (id: string) => void
+  colorOf?: (id: string) => string | undefined
+  onMenu?: (id: string) => void
 }
 
 const monthTitle = (m: string) => `Tháng ${Number(m.slice(5))}/${m.slice(0, 4)}`
@@ -39,6 +41,8 @@ export function Overview({
   onAdd,
   onAddCategory,
   onRemoveCategory,
+  colorOf,
+  onMenu,
 }: Props) {
   const leaf = useMemo(() => sumByLeafMonth(txns), [txns])
   const realLeaf = useMemo(() => sumByLeafMonth(realTxns), [realTxns])
@@ -159,6 +163,8 @@ export function Overview({
         period={period}
         leaf={leaf}
         dueExtra={chi - period.reduce((s, m) => s + kindTotal(chiTree, m, realLeaf), 0)}
+        colorOf={colorOf}
+        onMenu={onMenu}
       />
 
       <h2 className="sec">So sánh thu và chi</h2>
